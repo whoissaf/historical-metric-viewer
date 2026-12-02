@@ -40,7 +40,12 @@ async def get_cross_segment_insights(
     ).group_by(PainPointDB.themes)
     
     result_a = await session.execute(stmt_a)
-    themes_a = {str(row[0]): row[1] for row in result_a if row[0]}
+    themes_a = {}
+    for row in result_a:
+        if not row[0]:
+            continue
+        for t in row[0]:
+            themes_a[t] = themes_a.get(t, 0) + row[1]
     
     # Get themes for segment_b
     stmt_b = select(PainPointDB.themes, func.count(PainPointDB.id)).where(
@@ -49,7 +54,12 @@ async def get_cross_segment_insights(
     ).group_by(PainPointDB.themes)
     
     result_b = await session.execute(stmt_b)
-    themes_b = {str(row[0]): row[1] for row in result_b if row[0]}
+    themes_b = {}
+    for row in result_b:
+        if not row[0]:
+            continue
+        for t in row[0]:
+            themes_b[t] = themes_b.get(t, 0) + row[1]
     
     # Find overlapping themes
     all_themes = set(themes_a.keys()) | set(themes_b.keys())
