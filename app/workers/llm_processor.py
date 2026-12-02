@@ -8,6 +8,10 @@ from app.tasks.classification import classify_pain_point
 from app.tasks.theme_extraction import extract_themes
 
 async def process_job(job: LLMProcessingJob, session):
+    # Idempotency: skip if already completed
+    if job.status == "completed":
+        return
+    
     # Get pain point
     stmt = select(PainPointDB).where(PainPointDB.id == job.pain_point_id)
     result = await session.execute(stmt)
