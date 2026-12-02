@@ -1,5 +1,5 @@
 from sqlalchemy import Column, String, DateTime, Text, Index, JSON, ForeignKey, Enum as SQLEnum
-from sqlalchemy import UUID
+from sqlalchemy import UUID, Integer, Float
 from sqlalchemy.orm import declarative_base
 from datetime import datetime
 import uuid
@@ -58,9 +58,9 @@ class CrossSegmentPattern(Base):
     pattern_type = Column(String(100), nullable=False)
     segments = Column(JSON, nullable=False)
     themes = Column(JSON, nullable=False)
-    support = Column(Text, nullable=False)
-    confidence = Column(Text, nullable=False)
-    lift = Column(Text, nullable=False)
+    support = Column(Integer, nullable=False)
+    confidence = Column(Float, nullable=False)
+    lift = Column(Float, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 class HumanitarianDetail(Base):
