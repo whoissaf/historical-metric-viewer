@@ -1,0 +1,59 @@
+{#- PRD Generation Prompt Template (v1) for Ticket 08 -#}
+{#- Context: theme, pain_points, theme_stats, cross_segment_patterns, competitor_mentions -#}
+
+You are a product manager. Generate a comprehensive Product Requirements Document (PRD) for the theme "{{ theme }}" based on the following pain point data.
+
+## Pain Points Analysis
+
+**Total pain points analyzed:** {{ theme_stats.count }}
+**Average sentiment score:** {{ theme_stats.avg_sentiment | round(2) }}
+**Top domains:** {% for domain, count in theme_stats.top_domains %}{{ domain }} ({{ count }}){% if not loop.last %}, {% endif %}{% endfor %}
+
+**Pain point sample ({{ pain_points | length }} shown):**
+{% for pp in pain_points %}
+- **{{ pp.title }}** ({{ pp.segment }}/{{ pp.domain }})
+  Sentiment: {{ pp.sentiment_score | round(2) if pp.sentiment_score else 'N/A' }}
+  Themes: {{ pp.themes | join(', ') if pp.themes else 'None' }}
+  Body: {{ pp.body[:300] }}{% if pp.body|length > 300 %}...{% endif %}
+{% endfor %}
+
+## Cross-Segment Patterns
+
+{% if cross_segment_patterns %}
+{{ cross_segment_patterns | length }} pattern(s) detected:
+{% for pattern in cross_segment_patterns %}
+- **{{ pattern.themes | join(', ') }}**: support={{ pattern.support }}, confidence={{ pattern.confidence | round(2) }}
+{% endfor %}
+{% else %}
+No cross-segment patterns detected.
+{% endif %}
+
+## Competitor Mentions
+
+{% if competitor_mentions %}
+Unique competitors mentioned ({{ competitor_mentions | length }}):
+{% for comp in competitor_mentions %}
+- {{ comp }}
+{% endfor %}
+{% else %}
+No competitor mentions detected.
+{% endif %}
+
+## PRD Requirements
+
+Generate a complete PRD. Return ONLY valid JSON with these exact fields:
+- title: string
+- executive_summary: string
+- problem_statement: string
+- user_personas: array of objects with name, segment, pain_points, goals
+- feature_requirements: array of objects with id (FR-001 format), title, description, priority (P0/P1/P2), user_story, acceptance_criteria (array of 2+ strings)
+- success_metrics: array of objects with metric, target, rationale
+- risks_and_mitigations: array of objects with risk, likelihood, impact, mitigation
+- appendix: string (raw data summary)
+
+**Constraints:**
+- Generate at least 3 feature requirements (minimum)
+- Each feature must have at least 2 acceptance criteria
+- Feature IDs must follow FR-001 format (FR-001, FR-002, ...)
+- Priorities must be P0, P1, or P2
+- Return ONLY valid JSON, no markdown fences, no additional text
