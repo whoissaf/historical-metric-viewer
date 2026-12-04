@@ -1,3 +1,7 @@
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from app.db.session import get_session
 from app.db.models import PainPointDB
 from app.connectors.cfpb.client import CFPBClient, CFPBConfig
