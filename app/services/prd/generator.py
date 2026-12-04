@@ -6,12 +6,12 @@ Logic extracted from baseline app/api/v1/prd.py and refactored for testability.
 import hashlib
 import json
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from jinja2 import Environment, FileSystemLoader, TemplateNotFound
-from sqlalchemy import select
+from sqlalchemy import select, String
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import CrossSegmentPattern, PainPointDB
@@ -71,11 +71,11 @@ async def generate_prd(
         PRDGenerationError: If validation fails, no data, LLM fails, or parse fails.
     """
     # Step 1: Validate theme exists in segments within time window
-    cutoff = datetime.utcnow() - timedelta(days=request.time_window_days)
+    cutoff = datetime.now(timezone.utc) - timedelta(days=request.time_window_days)
 
     stmt = select(PainPointDB).where(
         PainPointDB.llm_status == "completed",
-        PainPointDB.themes.contains([request.theme]),
+        PainPointDB.themes.cast(String).like(f"%\"{request.theme}\"%"),
         PainPointDB.segment.in_(request.segments),
         PainPointDB.created_at >= cutoff,
     )
@@ -106,7 +106,7 @@ async def generate_prd(
     # Step 4: Calculate theme stats
     total_count = len(pain_points)
     avg_sentiment = (
-        sum(p.sentiment_score or 0 for p in pain_points) / total_count
+        sum(float(p.sentiment_score or 0) for p in pain_points) / total_count
         if total_count > 0
         else 0
     )

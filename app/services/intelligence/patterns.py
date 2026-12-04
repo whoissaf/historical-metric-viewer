@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timezone, timedelta
 from collections import Counter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -6,7 +6,7 @@ from app.db.models import PainPointDB, CrossSegmentPattern
 from app.schemas.intelligence import PatternDetectionRequest, PatternDetectionResponse
 
 async def detect_cross_segment_patterns(session: AsyncSession, request: PatternDetectionRequest) -> PatternDetectionResponse:
-    cutoff = datetime.utcnow() - timedelta(days=request.time_window_days)
+    cutoff = datetime.now(timezone.utc) - timedelta(days=request.time_window_days)
     
     # Simple pattern detection - find theme combinations that appear together
     stmt = select(PainPointDB).where(

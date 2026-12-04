@@ -12,7 +12,7 @@ You are a product manager. Generate a comprehensive Product Requirements Documen
 **Pain point sample ({{ pain_points | length }} shown):**
 {% for pp in pain_points %}
 - **{{ pp.title }}** ({{ pp.segment }}/{{ pp.domain }})
-  Sentiment: {{ pp.sentiment_score | round(2) if pp.sentiment_score else 'N/A' }}
+  Sentiment: {{ (pp.sentiment_score | float | round(2)) if pp.sentiment_score else 'N/A' }}
   Themes: {{ pp.themes | join(', ') if pp.themes else 'None' }}
   Body: {{ pp.body[:300] }}{% if pp.body|length > 300 %}...{% endif %}
 {% endfor %}

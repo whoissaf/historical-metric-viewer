@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, Any
 
 class PainPoint(BaseModel):
@@ -18,4 +18,4 @@ class PainPoint(BaseModel):
     urgency: Optional[str] = None
     confidence: Optional[float] = None
     themes: list[str] = Field(default_factory=list)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

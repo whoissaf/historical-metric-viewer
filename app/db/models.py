@@ -1,7 +1,7 @@
 from sqlalchemy import Column, String, DateTime, Text, Index, JSON, ForeignKey, Enum as SQLEnum
 from sqlalchemy import UUID, Integer, Float
 from sqlalchemy.orm import declarative_base
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
 
 Base = declarative_base()
@@ -25,8 +25,8 @@ class PainPointDB(Base):
     urgency = Column(String(50), nullable=True)
     confidence = Column(Text, nullable=True)
     themes = Column(JSON, default=list)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)
 
     __table_args__ = (
         Index("ix_pain_points_source_source_id", "source", "source_id", unique=True),
@@ -44,8 +44,8 @@ class LLMProcessingJob(Base):
     error = Column(Text, nullable=True)
     status = Column(String(50), nullable=False, default="queued")  # queued, running, completed, failed
     batch_id = Column(UUID(as_uuid=True), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)
 
     __table_args__ = (
         Index("ix_llm_jobs_pain_point_stage", "pain_point_id", "stage"),
@@ -61,7 +61,7 @@ class CrossSegmentPattern(Base):
     support = Column(Integer, nullable=False)
     confidence = Column(Float, nullable=False)
     lift = Column(Float, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
 class HumanitarianDetail(Base):
     __tablename__ = "humanitarian_details"
@@ -72,7 +72,7 @@ class HumanitarianDetail(Base):
     severity = Column(String(50), nullable=True)
     location = Column(String(255), nullable=True)
     meta = Column("metadata", JSON, default=dict)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
 class AdminAuditLog(Base):
     __tablename__ = "admin_audit_logs"
@@ -84,4 +84,4 @@ class AdminAuditLog(Base):
     resource_id = Column(UUID(as_uuid=True), nullable=True)
     details = Column(JSON, default=dict)
     ip_address = Column(String(45), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
