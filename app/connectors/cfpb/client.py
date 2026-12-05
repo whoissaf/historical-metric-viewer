@@ -19,7 +19,7 @@ class CFPBClient:
     async def close(self):
         await self.client.aclose()
     
-    async def fetch_complaints(self, since: str, until: str, page: int = 0):
+    async def fetch_complaints(self, since: str, until: str, page: int = 1):
         params = {
             "date_received_min": since,
             "date_received_max": until,
@@ -63,7 +63,7 @@ class CFPBClient:
     
     async def fetch_all(self, since: str, until: str):
         all_results = []
-        page = 0
+        page = 1
         while True:
             data = await self.fetch_complaints(since, until, page)
             if not data or "hits" not in data or not data["hits"]["hits"]:

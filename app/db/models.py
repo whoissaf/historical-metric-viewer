@@ -20,10 +20,10 @@ class PainPointDB(Base):
     dedup_hash = Column(String(64), nullable=False, index=True)
     llm_status = Column(String(50), nullable=False, default="pending")  # pending, processing, completed, failed
     meta = Column("metadata", JSON, default=dict)
-    sentiment_score = Column(Text, nullable=True)
+    sentiment_score = Column(Float, nullable=True)
     category = Column(String(100), nullable=True)
     urgency = Column(String(50), nullable=True)
-    confidence = Column(Text, nullable=True)
+    confidence = Column(Float, nullable=True)
     themes = Column(JSON, default=list)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)

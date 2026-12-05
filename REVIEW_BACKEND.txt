@@ -1,0 +1,284 @@
+# GCIS BACKEND - COMPREHENSIVE REVIEW DOCUMENT
+**Generated:** 2026-12-04
+**Purpose:** Final review of architecture, data structures, logic, and features for hackathon brainstorming tool.
+
+## STRUKTUR PROYEK (Backend)
+
+```text
+app/
+    __init__.py
+    config.py
+    main.py
+    worker.py
+    prompts/
+        prd.v1.j2
+    models/
+        __init__.py
+        pain_point.py
+    api/
+        __init__.py
+        v1/
+            health.py
+            intelligence.py
+            prd.py
+            admin/
+                llm.py
+    db/
+        __init__.py
+        models.py
+        session.py
+    workers/
+        llm_processor.py
+    schemas/
+        intelligence.py
+        pain_point.py
+        prd.py
+    connectors/
+        elite_rss/
+            __init__.py
+            client.py
+            feeds.py
+            mapper.py
+        hn_algolia/
+            __init__.py
+            client.py
+            mapper.py
+        google_play/
+            __init__.py
+            categories.py
+            client.py
+            mapper.py
+        cfpb/
+            __init__.py
+            client.py
+            mapper.py
+    scrapers/
+        __init__.py
+        hackernews.py
+        reddit.py
+    core/
+        config.py
+        normalize.py
+        security.py
+    tasks/
+        classification.py
+        theme_extraction.py
+    llm/
+        __init__.py
+        audit.py
+        providers.py
+        wrapper.py
+    services/
+        __init__.py
+        prd/
+            __init__.py
+            generator.py
+        intelligence/
+            __init__.py
+            insights.py
+            patterns.py
+            themes.py
+```
+
+## STRUKTUR DATABASE (SQLite)
+
+### Tabel: `alembic_version`
+```sql
+CREATE TABLE alembic_version (
+	version_num VARCHAR(32) NOT NULL, 
+	CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)
+)
+```
+
+**Total Records:** 1
+
+### Tabel: `admin_audit_logs`
+```sql
+CREATE TABLE admin_audit_logs (
+	id UUID NOT NULL, 
+	admin_key_hash VARCHAR(64) NOT NULL, 
+	action VARCHAR(100) NOT NULL, 
+	resource_type VARCHAR(100), 
+	resource_id UUID, 
+	details JSON, 
+	ip_address VARCHAR(45), 
+	created_at DATETIME NOT NULL, 
+	PRIMARY KEY (id)
+)
+```
+
+**Total Records:** 0
+
+### Tabel: `cross_segment_patterns`
+```sql
+CREATE TABLE cross_segment_patterns (
+	id UUID NOT NULL, 
+	pattern_type VARCHAR(100) NOT NULL, 
+	segments JSON NOT NULL, 
+	themes JSON NOT NULL, 
+	support INTEGER NOT NULL, 
+	confidence FLOAT NOT NULL, 
+	lift FLOAT NOT NULL, 
+	created_at DATETIME NOT NULL, 
+	PRIMARY KEY (id)
+)
+```
+
+**Total Records:** 1
+
+### Tabel: `pain_points`
+```sql
+CREATE TABLE pain_points (
+	id UUID NOT NULL, 
+	source_id VARCHAR(255) NOT NULL, 
+	source VARCHAR(100) NOT NULL, 
+	segment VARCHAR(50) NOT NULL, 
+	domain VARCHAR(50) NOT NULL, 
+	subdomain VARCHAR(100), 
+	title TEXT NOT NULL, 
+	body TEXT NOT NULL, 
+	dedup_hash VARCHAR(64) NOT NULL, 
+	llm_status VARCHAR(50) NOT NULL, 
+	metadata JSON, 
+	sentiment_score TEXT, 
+	category VARCHAR(100), 
+	urgency VARCHAR(50), 
+	confidence TEXT, 
+	themes JSON, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id)
+)
+```
+
+**Total Records:** 41
+
+### Tabel: `humanitarian_details`
+```sql
+CREATE TABLE humanitarian_details (
+	id UUID NOT NULL, 
+	pain_point_id UUID NOT NULL, 
+	population_affected TEXT, 
+	severity VARCHAR(50), 
+	location VARCHAR(255), 
+	metadata JSON, 
+	created_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(pain_point_id) REFERENCES pain_points (id)
+)
+```
+
+**Total Records:** 0
+
+### Tabel: `llm_processing_jobs`
+```sql
+CREATE TABLE llm_processing_jobs (
+	id UUID NOT NULL, 
+	pain_point_id UUID NOT NULL, 
+	stage VARCHAR(50) NOT NULL, 
+	prompt_version VARCHAR(50) NOT NULL, 
+	input_hash VARCHAR(64) NOT NULL, 
+	output_json JSON, 
+	error TEXT, 
+	status VARCHAR(50) NOT NULL, 
+	batch_id UUID, 
+	created_at DATETIME NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(pain_point_id) REFERENCES pain_points (id)
+)
+```
+
+**Total Records:** 0
+
+## RINCIAN FITUR & LOGIKA (Tiket 01-08)
+
+### 1. Ingestion Connectors (`app/connectors/`)
+- **CFPB**: Fetch consumer complaints via API dengan pagination & retry logic.
+- **HN Algolia**: Fetch Hacker News stories/comments dengan filter timestamp.
+- **Google Play**: Fetch app reviews (skip jika tidak ada app ID dikonfigurasi).
+- **Elite RSS**: Fetch feeds (HackerNews, TheVerge, TechCrunch, Stratechery, Ben Evans) dengan parsing `feedparser` dan timezone-aware filtering.
+
+### 2. LLM Classification & Theme Extraction (`app/tasks/`)
+- **Classification**: Mengirim title + body ke LLM untuk mendapatkan `sentiment_score` (-1.0 to 1.0), `category`, `urgency` (low/med/high), dan `confidence`.
+- **Theme Extraction**: Mengidentifikasi tema utama dari pain point untuk grouping.
+- **Error Handling**: Jika LLM gagal atau return invalid JSON, record ditandai `llm_status='failed'` dengan pesan error.
+
+### 3. Intelligence & Patterns (`app/services/intelligence/`)
+- **Cross-Segment Patterns**: Mendeteksi pola yang muncul di berbagai segment (misal: masalah yang sama di 'middle' dan 'enterprise').
+- **NER Competitor Extraction**: Menggunakan `spacy` untuk mengekstrak nama organisasi (ORG) dari body pain point, di-deduplikasi, dan dibatasi maksimal 10 unik.
+
+### 4. PRD Generator (`app/services/prd/`)
+- **Query**: Mengambil pain points berdasarkan `theme`, `segments`, dan `time_window_days`.
+- **Stats Calculation**: Menghitung rata-rata sentimen, top domains, dan total count.
+- **Jinja2 Rendering**: Merender prompt dinamis (`app/prompts/prd.v1.j2`) dengan konteks data nyata.
+- **LLM Generation**: Memanggil LLM untuk generate JSON PRD (Title, Executive Summary, Problem Statement, User Personas, Feature Requirements dengan ID FR-XXX, Success Metrics, Risks).
+- **Caching**: In-memory cache (`_prd_cache`) berdasarkan hash dari request parameters untuk mencegah duplicate LLM calls (header `X-PRD-Cache: HIT/MISS`).
+
+### 5. Background Worker (`app/worker.py`)
+- **Ingestion Cycle**: Menjalankan ke-4 connector secara berurutan dengan error isolation (satu gagal tidak menghentikan yang lain).
+- **Classification Cycle**: Mengambil batch `pending` pain points, memproses via LLM, dan update status ke `completed` atau `failed`.
+- **CLI**: Mendukung `--once` (single run untuk testing) dan continuous loop dengan interval yang dapat dikonfigurasi.
+
+## KONFIGURASI LLM & PROVIDER (`app/llm/`)
+
+- **Library**: `litellm` untuk unified API ke berbagai provider.
+- **Fallback Order**: `openrouter` → `gemini` → `groq` → `cerebras` → `mistral` → `nvidia_nim`.
+- **Rotator Logic**: Jika provider pertama gagal (rate limit, invalid key, atau timeout), otomatis fallback ke provider berikutnya dalam `PROVIDER_ORDER`.
+- **Environment Variables Required**:
+  - `OPENROUTER_API_KEY`
+  - `GEMINI_API_KEY`
+  - `GROQ_API_KEY` (opsional, sebagai fallback)
+  - `LLM_MODEL` (default: `gpt-4o-mini` atau `gemini-1.5-flash`)
+
+## TEST COVERAGE & QUALITY
+
+- **Total Tests**: 91+ tests passing.
+- **API Tests**: Validasi endpoint PRD (200 OK, 400 Bad Request, 422 Validation).
+- **Service Tests**: Async testing untuk `generate_prd`, validasi Jinja2 rendering, dan error handling JSON invalid.
+- **Worker Tests**: Mock testing untuk error isolation, deduplication, batch limits, dan cache mechanics (memastikan LLM hanya dipanggil 1x untuk request identik).
+- **Tech Debt**: Semua `datetime.utcnow()` telah diganti dengan `datetime.now(timezone.utc)` untuk menghilangkan deprecation warnings.
+
+## KNOWN ISSUES & REKOMENDASI
+
+1. **CFPB Pagination**: API CFPB menolak parameter `page=0`. Kode saat ini mungkin perlu patch untuk memulai dari `page=1` atau menghilangkan param `page` jika tidak diperlukan.
+2. **Google Play Connector**: Saat ini di-skip jika `GOOGLE_PLAY_APP_IDS` tidak dikonfigurasi di `.env`.
+3. **In-Memory Cache**: Cache PRD saat ini bersifat in-memory (`_prd_cache`). Jika worker/server restart, cache akan hilang. Untuk production, pertimbangkan Redis atau database-backed cache.
+4. **Spacy Dependency**: NER competitor extraction membutuhkan model `en_core_web_sm`. Pastikan sudah di-download (`python -m spacy download en_core_web_sm`) jika fitur ini diaktifkan.
+
+---
+## CARA MENJALANKAN SISTEM
+
+### 1. Setup Environment
+```bash
+source .venv/bin/activate
+```
+
+### 2. Jalankan Background Worker (Ingestion + Classification)
+```bash
+# Single run (testing)
+python -m app.worker --once --batch-size 10
+
+# Continuous loop (production)
+python -m app.worker
+```
+
+### 3. Jalankan API Server
+```bash
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+### 4. Generate PRD via API
+```bash
+curl -X POST "http://127.0.0.1:8000/api/v1/prd/generate" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer dev_4482f0bbe6a518b6b6314dc8c86dd8a0ec32e8f53a4995be09a536e560ae6c70" \
+  -d '{"theme": "AI/ML", "segments": ["middle"], "time_window_days": 7, "include_competitors": true, "format": "markdown"}'
+```
+
+
+## ⚠️ DEVIASI DARI SPESIFIKASI (Dokumentasi)
+
+1. **Auth pada PRD Endpoint**: Endpoint `POST /api/v1/prd/generate` memerlukan `Authorization: Bearer <ADMIN_API_KEY>`. Ini adalah deviasi yang disengaja dari Tiket 08 untuk mencegah penyalahgunaan biaya LLM (cost abuse) oleh publik.
+2. **Schema Humanitarian Details**: Kolom disederhanakan menjadi `population_affected`, `severity`, dan `location` untuk MVP. Schema lengkap (admin1-3, sector, dll) akan diimplementasikan pasca-hackathon.
+3. **Dual Config Files**: `app/config.py` (untuk worker) dan `app/core/config.py` (untuk API) saat ini ko-eksis. Keduanya membaca `DATABASE_URL` dari `.env` yang sama, sehingga aman, namun akan di-unifikasi di refactor berikutnya.
