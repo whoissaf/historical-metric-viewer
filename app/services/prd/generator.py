@@ -1,3 +1,4 @@
+from sqlalchemy import or_
 """PRD Generator Service (Ticket 08).
 
 This service synthesizes structured PRDs from pain point clusters.
@@ -75,7 +76,7 @@ async def generate_prd(
 
     stmt = select(PainPointDB).where(
         PainPointDB.llm_status == "completed",
-        PainPointDB.themes.cast(String).like(f"%\"{request.theme}\"%"),
+        or_(PainPointDB.category.ilike(f"%{request.theme}%"), PainPointDB.themes.cast(String).like(f"%\"{request.theme}\"%")),
         PainPointDB.segment.in_(request.segments),
         PainPointDB.created_at >= cutoff,
     )
@@ -179,7 +180,8 @@ async def generate_prd(
             [
                 {"role": "system", "content": "You are a product manager. Generate a detailed PRD in valid JSON format."},
                 {"role": "user", "content": prompt},
-            ]
+            ],
+            max_tokens=4000
         )
     except Exception as e:
         raise PRDGenerationError(f"LLM call failed: {e}") from e
