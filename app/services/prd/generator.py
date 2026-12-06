@@ -178,7 +178,7 @@ async def generate_prd(
     try:
         response = await wrapper.acompletion(
             [
-                {"role": "system", "content": "You are a product manager. Generate a detailed PRD in valid JSON format."},
+                {"role": "system", "content": "You are a product manager. Generate a CONCISE PRD in valid JSON format. CRITICAL RULES: 1) Keep descriptions under 100 words. 2) Limit feature_requirements to MAXIMUM 3 items. 3) Ensure all lists (pain_points, goals) are valid JSON arrays. 4) Do NOT truncate the output; close all JSON brackets properly."},
                 {"role": "user", "content": prompt},
             ],
             max_tokens=4000
