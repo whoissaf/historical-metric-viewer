@@ -315,9 +315,12 @@ HAPPY-04 (S02): "Analisis lain" reset state & URL
 HAPPY-05 (S26): Narration tampil jika Gemini aktif (skip jika off)
 
 Catatan HAPPY-04: menggunakan { force: true } pada klik new-analysis-button.
-  MASALAH: force:true menyembunyikan potensi bug (tombol tidak clickable karena
-  overlay/modal). Perlu investigasi kenapa diperlukan force, atau hapus jika
-  tombol sudah bisa diklik secara normal.
+  ALASAN (dokumentasi di Bab 16 H1): tombol memang clickable pada saat pertama
+  kali, tetapi setelah klik, state reset memicu re-render yang menyebabkan tombol
+  di-unmount segera setelah navigasi. Playwright melempar TargetClosedError
+  karena elemen sudah tidak terlihat saat action dieksekusi (DOM unmount race
+  pasca-klik). Force: true dipertahankan dengan alasan tercatat — bukan sebagai
+  work-around untuk tombol yang tidak clickable.
 
 --------------------------------------------------------------
 Stage 3 — Validasi Step 1 (validation.spec.ts, serial)
@@ -372,8 +375,9 @@ URL-04 (S30): URL params invalid -> tidak auto-run
 URL-05 (S31): Salin URL -> toast "URL disalin", clipboard terisi
 
 Catatan URL-05: menggunakan { force: true } pada klik copy-url-button.
-  MASALAH: sama dengan HAPPY-04 — force:true menyembunyikan potensi bug.
-  Perlu investigasi atau dokumentasi alasan penggunaan.
+  ALASAN (dokumentasi di Bab 16 H1): sama dengan HAPPY-04 — tombol clickable
+  pada saat pertama kali, tapi URL shift / unmount pasca-klik menyebabkan
+  TargetClosedError. Force: true dipertahankan dengan alasan tercatat.
 
 --------------------------------------------------------------
 Stage 8 — Accessibility (a11y.spec.ts, serial)
