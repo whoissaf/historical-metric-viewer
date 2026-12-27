@@ -1,0 +1,274 @@
+
+### Grill Round 1 — Kenapa masalah ini nyata
+
+| # | Pertanyaan | Asumsi default (koreksi jika salah) |
+|---|---|---|
+| W1 | **Kenapa** SRE tidak bisa langsung pakai dashboard yang sudah ada? | Karena butuh melihat pola >90 hari yang di dashboard legacy harus melalui konfigurasi rumit dan muat lambat (Capterra 3.0★). |
+| W2 | **Kenapa** laporan historis lambat? | Karena data mentah 90 hari masih dipindai dari DB operasional tanpa rollup/downsampling. |
+| W3 | **Kenapa** SRE tidak menulis SQL sendiri? | Karena tidak semua SRE punya akses SQL, dan yang punya pun tidak mau menulis query ad-hoc saat insiden (risiko beban + tidak tahu skema). |
+| W4 | **Kenapa** harus <30 detik, bukan <2 menit? | Karena dipakai saat insiden berlangsung, di bawah tekanan waktu; setiap menit menunda diagnosis. |
+| W5 | **Kenapa** bukan sekadar “tampilkan grafik statis dari file CSV”? | Karena yang dicari adalah pola >90 hari + anomali + baseline, bukan satu snapshot. |
+| W6 | **Kenapa** bukan sekadar “pakai Grafana/Datadog yang sudah ada”? | Non-Goals: viewer **melengkapi**, bukan menggantikan. Grafana/Datadog = monitoring real-time; viewer = investigasi historis cepat. |
+| W7 | **Kenapa** wizard terkunci, bukan navigasi bebas? | Karena M3 (kurva belajar UI) — pola pemenang *“Steps stay locked until the one before them is done”*. |
+| W8 | **Kenapa** tidak langsung ke “optimasi SQL + benchmark” seperti QueryPilot penuh? | Karena 81 gap audit; yang didukung bukti hanya M1 (pain 5/5) — output keputusan `blueprint.md`. |
+
+### Grill Round 2 — Kenapa “sekarang” dan siapa yang mendorong
+
+| # | Pertanyaan | Asumsi default |
+|---|---|---|
+| W9 | **Siapa** yang mendorong kebutuhan ini di organisasi? | Head of SRE / Observability lead (economic buyer). |
+| W10 | **Apa** yang terjadi jika tidak diselesaikan? | Investigasi insiden kuartalan tetap menunggu berjam-jam; postmortem tertunda; pola berulang tidak terdeteksi. |
+| W11 | **Apa** bukti bahwa ini bukan masalah satu orang? | Kutipan Capterra verbatim (3.0★, 2025-04-15) + pain 5/5 di `blueprint.md`. |
+| W12 | **Apa** yang **tidak** kita klaim? | Bukan APM pengganti; bukan penyembuh DB corruption; bukan produksi-ready; data sampel. |
+
+### Grill Round 3 — Batas yang harus disepakati
+
+| # | Pertanyaan | Asumsi default |
+|---|---|---|
+| W13 | Berapa **rentang minimum** yang dianggap “historis”? | >90 hari, maksimum 365 hari di v1. |
+| W14 | Berapa **jumlah metrik** di v1? | 1 metrik per analisis (bukan multi-metric overlay). |
+| W15 | **Granularitas** yang didukung? | Harian (bucket day) di v1; jam (hour) ditunda. |
+| W16 | **Anomali** didefinisikan bagaimana? | Statistik sederhana: nilai di luar `baseline ± 2×stddev` atau di atas `p95` bucket; **bukan** ML. |
+| W17 | **Bahasa** ringkasan anomali? | Rule-based template + opsional Gemini narration (tidak wajib). |
+| W18 | Apakah ada **ekspor**? | Tidak di v1; link share (URL state) = ya, ringan. |
+| W19 | Apakah ada **auth**? | Tidak di demo; API key simple untuk pilot. |
+| W20 | Apakah viewer bisa **membandingkan dua rentang**? | Tidak di v1; ditunda. |
+
+**Aturan Matt Pocock:** *“Jelaskan Why, bukan What.”* Semua jawaban W1–W20 harus masuk ke **ADR** atau **glossary**, bukan ke komentar kode.
+
+---
+
+## Fase 1b — `glossary.mmd` (draft, domain terms)
+
+Tujuan: mencegah ambigu antara istilah kode dan bahasa produk. Semua istilah yang muncul di UI, API, dan ADR harus merujuk ke sini.
+
+```mermaid
+flowchart LR
+  subgraph Domain
+    MR[MetricRollup<br/>agregat per bucket]
+    BK[Bucket<br/>satuan waktu]
+    GR[Granularity<br/>day/hour]
+    FR[Freshness<br/>umur data terakhir]
+    AN[Anomaly<br/>nilai di luar baseline]
+    BL[Baseline<br/>median/p95 historis]
+    TR[TimeRange<br/>rentang >90 hari]
+    DS[Dataset Sampel<br/>seed demo]
+  end
+  subgraph Pengguna
+    SRE[SRE / on-call]
+    DBA[DBA<br/>reviewer akses]
+    OBS[Tim Observability<br/>pemilik data]
+    EM[Head of SRE<br/>economic buyer]
+  end
+  subgraph Alur
+    WIZ[Wizard 3 langkah<br/>Input → Analyze → Visual]
+    LOCK[Locked Step<br/>langkah terkunci]
+    UNLOCK[Auto-unlock<br/>buka otomatis]
+    AHA[Aha Moment<br/><30 detik]
+  end
+  subgraph Klaim
+    SAFE[Klaim Aman<br/>“dataset sampel”]
+    UNSAFE[Klaim Tidak Aman<br/>“produksi”]
+  end
+  SRE --> TR
+  TR --> MR
+  MR --> BK
+  BK --> GR
+  MR --> AN
+  AN --> BL
+  SRE --> WIZ
+  WIZ --> LOCK
+  LOCK --> UNLOCK
+  UNLOCK --> AHA
+  MR --> DS
+  DS --> SAFE
+```
+
+| Istilah | Definisi operasional (draft) | Sinonim yang **dilarang** |
+|---|---|---|
+| `MetricRollup` | Tabel agregat per bucket (day) untuk 1 metrik, berisi `avg_value`, `p95_value`, `max_value`, `sample_count`. | “tabel metrik”, “raw metrics” |
+| `Bucket` | Satu titik waktu (1 hari di v1). | “point”, “sample” |
+| `Granularity` | `day` di v1; `hour` ditunda. | “interval”, “resolution” |
+| `Freshness` | `now - max(bucket_start)`. Ditampilkan di UI. | “lag”, “delay” |
+| `Anomaly` | Bucket dengan nilai di luar `baseline ± 2×stddev` **atau** > `p95` seluruh rentang. | “spike”, “outlier” (kecuali tooltip) |
+| `Baseline` | Median dan p95 dari seluruh bucket dalam `TimeRange`. | “normal”, “typical” |
+| `TimeRange` | Rentang >90 hari, maksimum 365 hari di v1. | “window”, “period” |
+| `Dataset Sampel` | Data seed untuk demo; bukan data produksi. | “data nyata”, “data historis asli” |
+| `Wizard 3 langkah` | Input → Analyze → Visual, tanpa tombol `Run Report`. | “form”, “dashboard” |
+| `Locked Step` | Langkah berikutnya tidak bisa diakses sampai langkah sebelumnya valid. | “disabled” |
+| `Auto-unlock` | Perpindahan otomatis setelah validasi langkah selesai. | “navigate” |
+| `Aha Moment` | Detik 5–30: pilih metrik → grafik terender. | — |
+| `Klaim Aman` | Kalimat yang boleh dipakai di UI/pitch (lihat tabel). | — |
+
+**Aturan:** setiap string UI, response API, dan ADR harus memakai istilah glossary. Jika butuh istilah baru → tambahkan dulu ke glossary, baru dipakai.
+
+---
+
+## Fase 2 — ADR (draft, initial list)
+
+ADR menjaga **alasan** keputusan agar tidak asal dihapus. Ini draft; nomor dan status bisa berubah setelah grilling.
+
+| ADR | Keputusan | Alasan | Konsekuensi |
+|---|---|---|---|
+| **ADR-001** | Sumber data = `MetricRollup` (bukan tabel mentah, bukan read replica mentah) | Menjawab M1 tanpa memindai raw; menghindari B3/A5 | Butuh seed dataset; butuh freshness indicator |
+| **ADR-002** | Input = dropdown metrik + rentang, **bukan SQL bebas** | Menghindari 81 gap (guardrail, benchmark, audit SQL); menjawab M1+M3 | Tidak ada AST guardrail di v1; user tidak bisa query arbitrer |
+| **ADR-003** | Wizard 3 langkah terkunci (Input → Analyze → Visual) | Pola pemenang hackathon; jawaban M3; aha moment <30 detik | Navigasi bebas ditunda; expert user tidak bisa skip |
+| **ADR-004** | Gemini **opsional** (narasi ringkasan anomali), bukan di jalur kritis | Menghindari “wrapper AI” (red flag O1); menghindari halusinasi di metrik | Fallback: tanpa Gemini, UI tetap jalan dengan template rule-based |
+| **ADR-005** | Data demo = **dataset sampel**, label eksplisit di UI | Jujur; tidak klaim produksi; sesuai Bab 15 PRD (data belum tersedia) | Slide penutup wajib sebut keterbatasan |
+| **ADR-006** | Dialect Postgres only, tabel `rollup.metrics_daily` | `sqlglot`/`pglast` Postgres; multi-dialect ditunda | Tidak ada dukungan MySQL/MSSQL di v1 |
+| **ADR-007** | Audit (`query_log`, `anomaly_result`) di **schema writable terpisah** `demo.*` | Menyelesaikan B1/C1 (read-only replica tidak bisa menulis) | Butuh 2 schema di Postgres yang sama |
+| **ADR-008** | Anomali = rule-based statistik, **bukan ML** | Deterministik, bisa dijelaskan, tidak butuh training | Tidak ada deteksi pola musiman/seasonal di v1 |
+| **ADR-009** | Share = URL state (query params), bukan ekspor file | Ringan, cukup untuk demo | Tidak ada PDF/CSV export di v1 |
+| **ADR-010** | Auth = API key simple untuk pilot; tanpa auth di demo lokal | Scope demo 48 jam | RBAC SRE/DBA ditunda |
+| **ADR-011** | Thumbnail diagram / fitur visual “selesai” = test manual di UI sebelum dianggap done | Mengikuti audit komentar & uji fitur jadi | Setiap PR punya checklist manual test |
+| **ADR-012** | Tidak ada komentar “fig leaf”: workaround → ADR atau lint rule | Menghindari komentar panjang yang menutupi workaround | Review PR menolak komentar >3 baris tanpa ADR |
+
+---
+
+## Fase 2b — Data Model & Skenario
+
+### Data model (draft, tanpa mencampur stream)
+
+```text
+-- Schema rollup (read-only untuk app)
+rollup.metrics_daily
+  id                bigserial PK
+  metric_name       text        -- allowlist, mis. 'cpu_usage'
+  bucket_start      date        -- 1 bucket = 1 hari
+  avg_value         numeric
+  p95_value         numeric
+  max_value         numeric
+  sample_count      int
+  UNIQUE(metric_name, bucket_start)
+
+-- Schema demo (writable, audit & result)
+demo.query_log
+  id                bigserial PK
+  metric_name       text
+  time_range_start  date
+  time_range_end    date
+  status            text        -- 'success' | 'blocked' | 'failed'
+  created_at        timestamptz
+  duration_ms       int
+
+demo.anomaly_result
+  id                bigserial PK
+  query_log_id      bigint FK -> demo.query_log
+  bucket_start      date
+  value             numeric
+  baseline_median   numeric
+  baseline_p95      numeric
+  rule              text        -- 'p95_exceeded' | 'stddev_2x'
+  narration         text NULL   -- opsional Gemini
+
+demo.metric_allowlist
+  metric_name       text PK
+  description       text
+```
+
+**Aturan pemisahan stream (Matt Pocock):** `rollup.*` = data baca, `demo.*` = audit/tulis. Tidak dicampur. `anomaly_result.narration` nullable — tidak wajib Gemini.
+
+### Skenario penamaan (uji glossary)
+
+| Skenario | Istilah yang dipakai | Istilah yang ditolak |
+|---|---|---|
+| UI: pilih metrik | “Metric”, “Time range”, “Granularity: day” | “Table”, “Window”, “Resolution” |
+| UI: hasil | “Anomaly”, “Baseline median”, “Baseline p95” | “Spike”, “Normal”, “Typical” |
+| API: `POST /api/v1/analyze` | body: `metric_name`, `time_range_start`, `time_range_end` | `metric`, `start`, `end` |
+| API: response | `buckets[]`, `anomalies[]`, `freshness` | `points`, `outliers`, `lag` |
+| ADR | “MetricRollup”, “Dataset Sampel” | “raw table”, “real data” |
+| Pitch | “Dataset sampel”, “read-only rollup” | “production data”, “real-time” |
+
+### Skenario alur kerja (uji wizard)
+
+| # | Skenario | Langkah 1 | Langkah 2 | Langkah 3 |
+|---|---|---|---|---|
+| S1 | Happy path | Pilih `cpu_usage`, 90 hari → valid | Query rollup, hitung baseline + anomali | Grafik + panel anomali + freshness |
+| S2 | Metrik tidak ada di allowlist | Dropdown hanya isi allowlist | — | — |
+| S3 | Rentang <90 hari | Validasi tolak, pesan “min 90 hari” | Terkunci | Terkunci |
+| S4 | Rentang >365 hari | Validasi tolak, pesan “max 365 hari” | Terkunci | Terkunci |
+| S5 | Data kosong di rentang | Validasi tolak, pesan “tidak ada bucket” | Terkunci | Terkunci |
+| S6 | Freshness >7 hari | Warning di langkah 1, tetap lanjut | Tetap jalan | Freshness badge merah |
+| S7 | Anomali di boundary (hari pertama/terakhir) | — | Tetap dihitung | Tooltip tampil |
+| S8 | Bucket hilang (gap) | — | Baseline dihitung dari bucket ada; gap ditandai | Chart line putus + tooltip “no data” |
+| S9 | Gemini rate-limit | — | Narration = null; template rule-based dipakai | Panel tetap tampil tanpa narasi |
+| S10 | User refresh URL | State dari query params | Auto-jalan | Hasil sama |
+
+---
+
+## Fase 3 — Pertanyaan Grilling Lanjutan + Prototyping UI
+
+### Pertanyaan terbuka (butuh jawaban Anda)
+
+| # | Pertanyaan | Default jika tidak dijawab |
+|---|---|---|
+| Q1 | Berapa **jumlah metrik** di dataset sampel demo? | 3: `cpu_usage`, `mem_usage`, `disk_io` |
+| Q2 | Berapa **rentang seed** dataset sampel? | 120 hari (cukup untuk >90) |
+| Q3 | **Anomali rule** mana yang dipakai di v1? | `p95_exceeded` + `stddev_2x` (keduanya, ditampilkan) |
+| Q4 | Apakah **narasi Gemini** wajib atau opsional? | Opsional; fallback template |
+| Q5 | **Freshness threshold** warning? | >7 hari = warning, >30 hari = blokir |
+| Q6 | Apakah **URL share** wajib di v1? | Ya, ringan (query params) |
+| Q7 | Apakah **export CSV** perlu? | Tidak di v1 |
+| Q8 | **Threshold anomaly** bisa diubah user? | Tidak di v1; fixed |
+| Q9 | **Bahasa UI**? | Indonesia + Inggris (toggle) — atau satu saja? |
+| Q10 | **Nama aplikasi**? | “Historical Metric Viewer” (sementara) |
+
+### Prototyping UI — 3 varian untuk diuji (bukan dipilih sekarang)
+
+Matt Pocock: *“Prototipe buruk tetap berguna.”* Jadi saya tulis ketiganya, termasuk yang mungkin buruk.
+
+**Varian A — “Two-dropdown, one button”**
+- Header: judul + freshness badge
+- Body: dropdown Metric, dropdown Range, tombol “Analyze”
+- Klik → spinner → chart + panel anomali
+- **Kelebihan:** paling sederhana, sesuai “tanpa konfigurasi”.
+- **Kekurangan:** terasa seperti form; tidak ada eksplorasi.
+
+**Varian B — “Metric cards first”**
+- Grid kartu metrik (3 kartu), klik kartu → chart langsung untuk 90 hari default
+- **Kelebihan:** lebih visual; aha moment lebih cepat (1 klik).
+- **Kekurangan:** mengasumsikan user tahu metrik mana; tidak ada pemilihan rentang di layar pertama.
+
+**Varian C — “Search-first”**
+- Input search metrik + autocomplete; setelah pilih → chart + rentang adjustable
+- **Kelebihan:** scalable untuk banyak metrik.
+- **Kekurangan:** butuh index search; lebih banyak state; menyalahi semangat “locked step”.
+
+**Uji yang harus Anda lakukan (bukan saya):**
+1. Tunjukkan ketiganya ke 1 SRE (atau bayangkan sebagai SRE).
+2. Tanya: “Mana yang paling cepat membuat Anda melihat pola 90 hari?”
+3. Pilih satu untuk diiterasi; **jangan gabungkan** ketiganya.
+
+**Rekomendasi default saya (bukan keputusan):** Varian A untuk v1 — paling sedikit state, paling sesuai wizard 3 langkah, paling mudah diuji.
+
+---
+
+## Fase 4 — Spec, Tickets, Compacting (**belum dijalankan**)
+
+PRD akan muncul di sini, setelah:
+- W1–W20 dijawab (atau diambil default)
+- Glossary disepakati
+- ADR-001 s/d ADR-012 disepakati
+- Data model + skenario disepakati
+- Varian UI dipilih
+
+Baru setelah itu kita tulis **Spec** (yang menjadi PRD) dan pecah ke **tiket terisolasi**, lalu **compact konteks** sebelum implementasi. PRD yang dihasilkan akan:
+- Memakai istilah glossary, bukan sinonim
+- Merujuk ADR, bukan mengulang alasan
+- Tidak mengklaim angka tanpa baseline
+- Tidak memuat 81 gap (karena SQL bebas/benchmark sudah di-cut lewat ADR-002/ADR-004)
+
+---
+
+## Yang saya butuh dari Anda sebelum lanjut
+
+| # | Keputusan | Dampak |
+|---|---|---|
+| 1 | Jawab **W1–W20** (atau terima default) | Mengunci “why” |
+| 2 | Setujui / koreksi **glossary** (istilah + larangan sinonim) | Mengunci bahasa |
+| 3 | Setujui / koreksi **ADR-001 s/d ADR-012** | Mengunci keputusan arsitektur |
+| 4 | Setujui / koreksi **data model + 10 skenario** | Mengunci kontrak |
+| 5 | Jawab **Q1–Q10** | Mengisi gap kecil |
+| 6 | Pilih **Varian UI A/B/C** (setelah uji) | Mengunci UX |
+
+Setelah 6 poin ini, saya lanjut ke **Fase 4 (Spec → PRD)** dan **tiket terisolasi** — tanpa mengulang 81 gap QueryPilot, karena ADR-002 (tanpa SQL bebas) dan ADR-004 (Gemini opsional) sudah memotong sumber gap-nya di akar.

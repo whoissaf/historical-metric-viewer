@@ -1,0 +1,193 @@
+
+```text
+PROJECT: Historical Metric Viewer (nama kerja)
+PROBLEM: SRE/on-call butuh pola metrik >90 hari saat investigasi insiden; 
+         dashboard legacy lambat + konfigurasi rumit (Capterra 3.0★, 2025-04-15).
+SCOPE v1: 1 metrik per analisis, rentang 90–365 hari, granularity day.
+          Input = dropdown Metric + dropdown TimeRange + tombol Analyze.
+          BUKAN SQL bebas. BUKAN optimasi SQL. BUKAN benchmark. BUKAN APM.
+DATA: rollup.metrics_daily (read-only), demo.* (writable audit).
+      Dataset = Dataset Sampel seed 120 hari, 3 metrik [DEFAULT].
+UX: Wizard 3 langkah terkunci (Input → Analyze → Visual), auto-unlock.
+    Aha moment detik 5–30.
+AI: Gemini opsional untuk narasi anomali; fallback template rule-based.
+ANOMALY: p95_exceeded + stddev_2x, rule-based, deterministik.
+FRESHNESS: >7 hari warning; >30 hari blokir.
+KLAIM AMAN: "dataset sampel", "read-only rollup", "anomali rule-based".
+KLAIM DILARANG: "produksi", "real-time", "AI mendeteksi akar penyebab".
+```
+
+**Batasan yang tidak boleh dilanggar saat implementasi:**
+- Tidak menambah endpoint SQL bebas.
+- Tidak menambah benchmark `EXPLAIN ANALYZE`.
+- Tidak menambah rekomendasi indeks.
+- Tidak menambah DDL otomatis.
+- Tidak mengklaim angka tanpa `demo.query_log` + `demo.anomaly_result`.
+
+---
+
+## 4b — Spec: Historical Metric Viewer v1
+
+> Dokumen ini **adalah PRD** untuk scope hackathon slice. Bukan PRD QueryPilot v2.0.
+
+### 1. Ringkasan
+
+**One-liner:** Viewer metrik historis >90 hari yang menampilkan grafik dan anomali dalam <30 detik dari `MetricRollup`, tanpa SQL bebas dan tanpa konfigurasi.
+
+**Target pengguna:** SRE / on-call engineer (pengguna harian); Tim Observability (pemilik data, pilot); Head of SRE (economic buyer). DBA hanya reviewer akses (ADR-007).
+
+**Jobs to be done:** Saat investigasi insiden, SRE memilih metrik + `TimeRange` >90 hari, lalu melihat grafik + `Anomaly` + `Baseline` dalam <30 detik dari `Dataset Sampel`.
+
+**Non-goals v1:** SQL bebas, optimasi SQL, benchmark `EXPLAIN ANALYZE`, rekomendasi indeks, monitoring real-time, multi-metrik overlay, ekspor file, RBAC, multi-dialect.
+
+### 2. Fitur MVP
+
+| ID | Fitur | Prioritas | Kriteria selesai |
+|---|---|---|---|
+| **F1** | Wizard 3 langkah terkunci (`Input → Analyze → Visual`) | P0 | Langkah 2 tidak bisa diakses sebelum langkah 1 valid; auto-unlock setelah validasi; tidak ada tombol `Run Report` terpisah. |
+| **F2** | Sumber data `MetricRollup` sampel | P0 | 3 metrik `[DEFAULT]`, 120 hari seed, 1 `Bucket` = 1 hari; `Freshness` ditampilkan di UI. |
+| **F3** | Komputasi `Baseline` + `Anomaly` rule-based | P0 | `p95_exceeded` dan `stddev_2x` dihitung dari bucket dalam `TimeRange`; deterministik; tanpa ML (ADR-008). |
+| **F4** | Visualizer grafik + panel `Anomaly` | P0 | Grafik line untuk seluruh `TimeRange`; marker `Anomaly`; tooltip menampilkan `value`, `baseline_median`, `baseline_p95`, `rule`. |
+| **F5** | `Freshness` indicator | P0 | Badge: hijau ≤7 hari, kuning 8–30 hari, merah >30 hari (blokir). |
+| **F6** | URL state share | P1 | `metric_name`, `time_range_start`, `time_range_end` di query params; refresh memulihkan state. |
+| **F7** | Narasi Gemini (opsional) | P2 | Behind feature flag; fallback template rule-based jika rate-limit/gagal; tidak di jalur kritis (ADR-004). |
+| **F8** | Audit `demo.query_log` + `demo.anomaly_result` | P0 | Setiap `POST /api/v1/analyze` menulis `query_log`; setiap anomali menulis `anomaly_result`; schema writable terpisah (ADR-007). |
+
+### 3. API
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| `GET` | `/api/v1/metrics` | — | `[{metric_name, description}]` (allowlist) |
+| `POST` | `/api/v1/analyze` | `{metric_name, time_range_start, time_range_end}` | `{query_log_id, metric_name, time_range, freshness, buckets[], anomalies[], baseline}` |
+| `GET` | `/api/v1/analyze/{query_log_id}` | — | sama dengan response `POST` (idempotent read) |
+| `GET` | `/api/v1/health` | — | `{rollup_ok, freshness_days, demo_schema_ok}` |
+
+**Error codes:** `400 INVALID_METRIC`, `400 INVALID_RANGE`, `400 NO_DATA`, `423 FRESHNESS_BLOCK`, `500 INTERNAL`.
+
+**Timeout:** `POST /analyze` sinkron, timeout 10 detik `[DEFAULT]`. Tidak ada async job di v1 (Q? tidak masuk).
+
+### 4. Data Model
+
+Mengikuti **Fase 2b** — `rollup.metrics_daily`, `demo.query_log`, `demo.anomaly_result`, `demo.metric_allowlist`.
+
+**Aturan:** `rollup.*` read-only untuk app; `demo.*` writable; tidak ada tabel di luar dua schema ini; tidak ada kolom tambahan tanpa ADR.
+
+### 5. Komputasi `Baseline` + `Anomaly`
+
+- `Baseline`: `median(avg_value)` dan `p95(avg_value)` dari seluruh bucket dalam `TimeRange`.
+- `Anomaly` rule 1 (`p95_exceeded`): `avg_value > baseline_p95`.
+- `Anomaly` rule 2 (`stddev_2x`): `|avg_value - baseline_median| > 2 × stddev(avg_value)`.
+- `Bucket` kosong = gap (tidak dihitung di baseline); chart line putus; tooltip “no data”.
+- `Anomaly` di boundary (hari pertama/terakhir) tetap dihitung.
+
+### 6. Keamanan & Privasi
+
+- Tidak ada SQL bebas → tidak ada AST guardrail di v1 (ADR-002).
+- Koneksi read-only untuk `rollup.*`; writable hanya `demo.*` (ADR-007).
+- `narration` Gemini: hanya kirim `metric_name` + `rule` + angka agregat; **tidak** kirim data mentah (ADR-004).
+- Tidak ada auth di demo lokal; API key simple untuk pilot (ADR-010).
+
+### 7. Non-Functional
+
+- **Latensi target:** `POST /analyze` p95 <1 detik pada `Dataset Sampel` 120 hari × 3 metrik. **[DEFAULT — wajib diukur sebelum klaim]**
+- **Aha moment:** pilih metrik → grafik terender <30 detik di demo lokal.
+- **Freshness:** dihitung dari `now - max(bucket_start)`.
+- **Klaim:** semua angka di UI berasal dari `demo.query_log` / `demo.anomaly_result`, bukan estimasi.
+
+### 8. Metrik Sukses (target desain, bukan hasil)
+
+| Metrik | Target | Cara ukur | Status baseline |
+|---|---|---|---|
+| Latensi `POST /analyze` | p95 <1 dtk | Timestamp request → response | **belum diukur** |
+| Aha moment | <30 dtk | Submit → render chart | **belum diukur** |
+| Anomali terdeteksi | ≥1 pada `Dataset Sampel` `[DEFAULT]` | Hitung dari seed | **belum diukur** |
+
+### 9. Yang di-cut eksplisit
+
+SQL bebas, AST guardrail, benchmark `EXPLAIN ANALYZE`, rekomendasi indeks, Gemini rewrite, multi-metrik overlay, multi-dialect, RBAC, ekspor CSV/PDF, retensi pilot, pricing, alur demo 3 menit.
+
+### 10. Pertanyaan terbuka (tidak memblokir v1)
+
+- `[DEFAULT]` Q1–Q10 dijawab di Fase 3; koreksi tidak mengubah struktur.
+- Varian UI = A `[DEFAULT]`; B/C ditunda.
+- Narasi Gemini = P2; jika tidak tersedia, UI tetap jalan.
+
+---
+
+## 4c — Tickets (terisolasi, masing-masing bisa ditutup sendiri)
+
+> Setiap tiket: **1 outcome**, **1 PR**, **tidak menyentuh tiket lain**. Dependency ditulis eksplisit.
+
+| ID | Tiket | Outcome | Depends on | Ukuran |
+|---|---|---|---|---|
+| **T1** | Repo + FastAPI skeleton + Postgres 2 schema (`rollup.*`, `demo.*`) | `docker compose up` → app jalan, 2 schema ada | — | S |
+| **T2** | Seed `Dataset Sampel`: 3 metrik × 120 hari ke `rollup.metrics_daily` | `SELECT count(*)` = 360 baris | T1 | S |
+| **T3** | `demo.metric_allowlist` + `GET /api/v1/metrics` | Endpoint mengembalikan 3 metrik | T1 | S |
+| **T4** | `POST /api/v1/analyze` — validasi + query `MetricRollup` + tulis `demo.query_log` | Endpoint 200 untuk input valid; 400 untuk invalid; 423 untuk freshness block | T1, T2, T3 | M |
+| **T5** | Komputasi `Baseline` + `Anomaly` (`p95_exceeded`, `stddev_2x`) + tulis `demo.anomaly_result` | Response `anomalies[]` terisi; `baseline` terisi; sesuai **Bab 5 Spec** | T4 | M |
+| **T6** | `GET /api/v1/analyze/{id}` + `GET /api/v1/health` | Idempotent read; health endpoint melaporkan `rollup_ok`, `freshness_days` | T4, T5 | S |
+| **T7** | Frontend wizard step 1 (`Input`): dropdown Metric + TimeRange + tombol Analyze | Pilih metrik + range → validasi klien → panggil `POST /analyze` | T3, T4 | M |
+| **T8** | Frontend wizard step 2 (`Analyze`) terkunci + auto-unlock | Step 2 tidak bisa diakses sebelum step 1 valid; auto-unlock setelah response | T7 | S |
+| **T9** | Frontend wizard step 3 (`Visual`): chart line + marker `Anomaly` + panel `Anomaly` | Grafik terender dari `buckets[]`; tooltip `value`/`baseline_median`/`baseline_p95`/`rule` | T7, T8 | L |
+| **T10** | `Freshness` badge (hijau/kuning/merah) + blokir >30 hari | Badge tampil di header; `423` di-handle di UI | T4, T6 | S |
+| **T11** | URL state share (`metric_name`, `time_range_*` di query params) | Refresh memulihkan wizard state dan hasil | T7, T9 | S |
+| **T12** | Narasi Gemini (P2, behind feature flag) + fallback template | Flag off → template; flag on → narration; rate-limit → fallback | T5 | M |
+| **T13** | Manual test checklist + README + known limitations | Checklist “uji fitur jadi” dijalankan; README menyebut `Dataset Sampel` + cut scope | T1–T12 | S |
+| **T14** | Audit komentar (fig leaf) → pindahkan ke ADR atau hapus | Tidak ada komentar >3 baris tanpa ADR; workaround jadi ADR baru | T1–T13 | S |
+
+**Aturan tiket (Matt Pocock):**
+- Tiket **tidak** mengubah schema di luar ADR-007.
+- Tiket **tidak** menambah endpoint di luar Bab 3 Spec.
+- Komentar >3 baris tanpa ADR = block PR.
+- Setiap tiket punya **uji manual di UI** sebelum “done” (ADR-011).
+
+---
+
+## 4d — Stacked PRs (two-way door → one-way door)
+
+Urutan PR supaya perubahan yang mudah di-revert datang dulu, perubahan sulit di-revert datang terakhir.
+
+| Stack | PR | Isi | Door | Alasan |
+|---|---|---|---|---|
+| 1 | **PR-1** | T1 (skeleton) + T2 (seed) | **Two-way** | Mudah di-revert; tidak ada kontrak publik. |
+| 2 | **PR-2** | T3 (`/metrics`) + T4 (`/analyze` validasi dasar) | **Two-way** | Endpoint baru; belum dipakai UI. |
+| 3 | **PR-3** | T5 (`Baseline` + `Anomaly`) + T6 (`GET /analyze/{id}`, `/health`) | **Two-way** | Logika baru; response schema bisa berubah. |
+| 4 | **PR-4** | T7 + T8 (wizard step 1–2, locked + auto-unlock) | **Two-way** | UI baru; state frontend mudah di-revert. |
+| 5 | **PR-5** | T9 (chart + panel `Anomaly`) + T10 (`Freshness` badge) | **Two-way** | Visual; revert tidak merusak data. |
+| 6 | **PR-6** | T11 (URL state) + T12 (Gemini P2, flag off) | **Two-way** | Flag default off; share ringan. |
+| 7 | **PR-7** | T13 (checklist + README) + T14 (audit komentar) | **One-way (soft)** | Dokumentasi + disiplin; sulit “di-revert” karena mengubah kebiasaan review. |
+| 8 | **PR-8** | Final: freeze `Dataset Sampel` + tag v1 | **One-way** | Tag v1 + seed beku; perubahan setelah ini butuh ADR baru. |
+
+**Aturan stacked PR:**
+- PR-4 **tidak bisa** merge sebelum PR-3 merge (depends on T5/T6).
+- PR-5 **tidak bisa** merge sebelum PR-4 merge (depends on T7/T8).
+- PR-6 flag default **off**; PR-8 hanya freeze.
+- Setiap PR menyertakan **1 checklist manual test** sesuai ADR-011.
+
+---
+
+## Ringkasan keputusan default yang perlu Anda konfirmasi
+
+| # | Default | Efek jika diubah |
+|---|---|---|
+| D1 | 3 metrik `[DEFAULT]` | Menambah metrik = T2 + T3 saja |
+| D2 | 120 hari seed | Mengubah rentang = T2 saja |
+| D3 | `p95_exceeded` + `stddev_2x` | Mengubah rule = T5 + Bab 5 Spec |
+| D4 | Gemini P2 (flag off) | Naik ke P0 = T12 jadi blocking |
+| D5 | Freshness 7/30 hari | Ubah threshold = T10 + Bab 5 Spec |
+| D6 | URL share P1 | Cut = hapus T11 |
+| D7 | UI Varian A | Ganti = T7–T9 berubah |
+| D8 | Timeout `POST /analyze` 10 dtk | Ubah = Bab 3 Spec |
+
+---
+
+## Yang saya butuh sebelum tiket mulai dieksekusi
+
+1. Konfirmasi **D1–D8** (atau “pakai default semua”).
+2. Konfirmasi **ADR-001 s/d ADR-012** tidak berubah.
+3. Konfirmasi **glossary** tidak berubah.
+4. Konfirmasi **Varian UI A** dipilih (atau B/C).
+
+Setelah 4 poin ini, saya bisa lanjut ke **eksekusi tiket** — dimulai dari PR-1 (T1 + T2), dengan **checklist manual test** dan **audit komentar** sesuai ADR-011 dan ADR-012.
+
+**Yang sudah selesai di fase ini:** Compact Context, Spec (PRD), 14 tiket terisolasi, 8 stacked PR. **Yang belum:** eksekusi tiket, uji manual, merge, retro.
