@@ -1113,7 +1113,7 @@ Implikasi untuk klaim:
 22.1 Commit SHA
 
   Repository: /home/ilham/Documents/bisnis/usaha/ide/output/blueprints/20261225_160603
-  Commit: cf2f94bbaf8f505679b038c49f17b02f866b9a44
+  Commit: 28a51a664d631c954c84ccf2ddeb6b5d9aad683a
   Branch: master
   Tanggal: 27 Desember 2026
   Pesan: feat: complete blueprint — E2E docs, integration tests, frontend hook tests, ADR-001
