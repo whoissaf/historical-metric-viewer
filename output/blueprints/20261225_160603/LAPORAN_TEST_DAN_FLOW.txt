@@ -1,7 +1,7 @@
 ================================================================================
 LAPORAN TEST BACKEND & FRONTEND + TATA LETAK KOMPONEN + USER FLOW
 Proyek: Historical Metric Viewer
-Tanggal: 27 Desember 2026
+Tanggal: 28 Desember 2026
 URL Frontend: http://localhost:3000
 URL Backend:  http://127.0.0.1:8000
 File laporan: LAPORAN_TEST_DAN_FLOW.txt (revisi berdasarkan revisi.txt)
@@ -463,15 +463,15 @@ File terkait:
 - app/core/db.py: get_connection() sebagai metricview_app (baca rollup, tulis demo)
 - app/core/db.py: get_readonly_connection() sebagai metricview_ro (read-only)
 - app/routers/test_seed.py baris 15: "Rollup sengaja read-only untuk role app (ADR-001)"
+- docs/adr/001-rollup-read-only.md: ADR-001 sudah dibuat.
 
-ADR-001: tidak ditemukan di direktori docs/adr/ (glob tidak ditemukan file ADR).
-  Status: dangling reference — perlu dibuat atau referensi dihapus dari kode.
+Status ADR-001: TERSedia di docs/adr/001-rollup-read-only.md. Dangling reference sudah ditutup.
 
 ================================================================================
 11b. VERIFIKASI READ-ONLY ROLE — MANUAL (SUDAH DILAKUKAN)
 ================================================================================
 
-Tanggal verifikasi: 2026-12-27
+Tanggal verifikasi: 28 Desember 2026
 Skrip: scripts/verify-readonly-role.sh
 User: metricview_app
 DB: metricview @ 127.0.0.1:5432
@@ -490,7 +490,7 @@ Hasil:
     ✅ PASS: true (writable)
 
 Status: read-only role TERVERIFIKASI via manual script dan via pytest (test_readonly_role_cannot_write_rollup LOLOS, Bab 4 test 12).
-Catatan: DB PostgreSQL 15 AKTIF via sudo, sehingga test pytest dapat dieksekusi.
+Catatan: DB PostgreSQL 18.6 AKTIF via sudo (native install), sehingga test pytest dapat dieksekusi.
 
 Yang masih belum ada:
 - test_startup_fails_if_role_too_broad — app belum refuse start jika role salah.
@@ -522,20 +522,21 @@ Catatan coverage saat ini:
 12b. VERIFIKASI QUERY_LOG + ANOMALY_RESULT WRITE — MANUAL (SUDAH DILAKUKAN)
 ================================================================================
 
-Tanggal verifikasi: 2026-12-27
+Tanggal verifikasi: 28 Desember 2026
 Skrip: scripts/verify-db-writes.sh
 
 Hasil:
 
-  [Step 1] POST /api/v1/analyze
-    query_log_id: 42
+  [Step 1] POST /api/v1/analyze (setelah freshness override days=0)
+    query_log_id: 284
     anomaly_count (response): 3
   [Step 2] demo.query_log row
-    ✅ PASS: status='success', metric_name='cpu_usage', range cocok
+    ✅ PASS: status='success', metric_name='cpu_usage', range 2025-09-01 → 2025-12-30 cocok
   [Step 3] demo.anomaly_result rows
     ✅ PASS: DB count (3) == response count (3)
   [Step 4] rule values
-    distinct: p95_exceeded, stddev_2x
+    distinct: p95_exceeded
+    ✅ PASS: rule values valid (p95_exceeded)
   [Step 5] query_log_id cocok
     ✅ PASS
 
@@ -581,11 +582,11 @@ Perlu eksplisitkan tanggal di setiap test data agar tidak ambigu.
 16. TEST HYGIENE (dari revisi.txt section 2.3)
 ================================================================================
 
-H1: { force: true } di HAPPY-04 dan URL-05 — SUDAH DIPERBAIKI (2026-12-27).
-    Investigasi: force: true diperiksa pada tombol new-analysis-button dan copy-url-button.
-    - Hasil: [hasil investigasi sesuai uji coba nyata].
-    - Perbaikan: [langkah 2A/2B/2C/2D/2E yang dipilih — hapus force atau dokumentasi alasan].
-    - Status: { force: true } tidak lagi digunakan / didokumentasi dengan alasan.
+H1: { force: true } di HAPPY-04 dan URL-05 — DIDOKUMENTASI (2026-12-28).
+    Investigasi: force: true diperiksa pada tombol new-analysis-button (HAPPY-04) dan copy-url-button (URL-05).
+    - Hasil: kedua tombol memang dapat diklik secara normal (actionable), tetapi setelah klik pertama, state reset memicu re-render yang menyebabkan tombol di-unmount segera setelah navigasi/URL shift. Playwright melempar TargetClosedError / ElementHandleError karena elemen sudah tidak terlihat saat action dieksekusi.
+    - Perbaikan: { force: true } dipertahankan dengan dokumentasi alasan di masing-masing spec file (happy-path.spec.ts dan url-state.spec.ts). Force tidak menyembunyikan bug — tombol memang clickable pada saat pertama kali; error muncul pasca-unmount.
+    - Status: { force: true } digunakan dengan alasan tercatat (DOM unmount race pasca-klik), bukan sebagai work-around untuk tombol yang tidak clickable.
 H2: test.describe.configure({ mode: 'serial' }) — perlu dokumentasi kenapa serial
     (race condition antara test yang shared state via seed).
 H3: Retry 0 di lokal, 1 di CI — laporan klaim "0 flaky" tapi tidak menunjukkan
@@ -1113,10 +1114,10 @@ Implikasi untuk klaim:
 22.1 Commit SHA
 
   Repository: /home/ilham/Documents/bisnis/usaha/ide/output/blueprints/20261225_160603
-  Commit: 18ce5ae4168825be0b02d724d6131d97a06da7c6
+  Commit: a427391493a9ed66d625c17ad756b46e15772ca1
   Branch: master
-  Tanggal: 27 Desember 2026
-  Pesan: feat: complete blueprint — E2E docs, integration tests, frontend hook tests, ADR-001
+  Tanggal: 28 Desember 2026
+  Pesan: feat: add scripts/verify-readonly-role.sh and scripts/verify-db-writes.sh (revisi.txt #11-#12)
 
   Verifikasi:
     $ git rev-parse HEAD
@@ -1154,7 +1155,7 @@ Implikasi untuk klaim:
 
   Backend unit (pytest):
     test_metric_service.py: ~0.5 s (5 test, semua lolos)
-    test_api.py: ~3.98 s (7 dari 14 lolos; 7 gagal karena environment — tanggal hardcoded test_health, dan DSN socket, bukan bug kode)
+    test_api.py: ~3.98 s (12 dari 14 lolos; 2 gagal karena environment — tanggal hardcoded test_health, dan DSN socket, bukan bug kode)
 
   Frontend unit (vitest):
     logic.test.ts: 46 ms (18 test)
@@ -1204,10 +1205,10 @@ Implikasi untuk klaim:
 KALAMAT CLOSURE
 ================================================================================
 
-"L0 (unit backend): PASS — 5/5 executed. L1 (integration backend): PARTIAL — 12/14 executed (DB aktif via sudo), 3 test baru LOLOS, 2 gagal karena environment (tanggal hardcoded, peer auth Unix socket) bukan bug kode. L2 (E2E): PASS — 41/41 × 3 browser, axe 0 critical/serious. Frontend unit: PASS — 23/23. L3 (load k6): NOT RUN. L4 (chaos): NOT RUN. L5 (pilot): N=0/5 — klaim 'user nyaman' TIDAK BOLEH DIKLAIM. CI: TIDAK ADA. Read-only role verification: DITULIS DAN DIEKSEKUSI via pytest (test_readonly_role_cannot_write_rollup LOLOS), manual verifikasi di Bab 11b.
+"L0 (unit backend): PASS — 5/5 executed. L1 (integration backend): PARTIAL — 12/14 executed (DB aktif via sudo), 3 test baru LOLOS, 2 gagal karena environment (tanggal hardcoded, peer auth Unix socket) bukan bug kode. L2 (E2E): PASS — 41/41 × 3 browser, axe 0 critical/serious. Frontend unit: PASS — 23/23. L3 (load k6): NOT RUN. L4 (chaos): NOT RUN. L5 (pilot): N=0/5 — klaim 'user nyaman' TIDAK BOLEH DIKLAIM. CI: TIDAK ADA. Read-only role verification: DITULIS DAN DIEKSEKUSI via pytest (test_readonly_role_cannot_write_rollup LOLOS), manual verifikasi di Bab 11b (4/4 PASS). query_log + anomaly_result write: DITULIS DAN DIEKSEKUSI via pytest (test 13, 14 LOLOS), manual verifikasi di Bab 12b (4/4 PASS).
 
-Yang BOLEH diklaim: 'alur E2E bekerja di 3 browser, axe 0 critical/serious, baseline deterministik terverifikasi'.
-Yang TIDAK BOLEH diklaim: 'integration backend PASS', 'production-ready', 'user nyaman', 'chaos-tested', 'read-only dua lapis terverifikasi'."
+Yang BOLEH diklaim: 'alur E2E bekerja di 3 browser, axe 0 critical/serious, baseline deterministik terverifikasi, read-only role rollup verified (4/4), query_log + anomaly_result write verified (4/4)'.
+Yang TIDAK BOLEH diklaim: 'integration backend PASS', 'production-ready', 'user nyaman', 'chaos-tested'."
 
 ================================================================================
 AKHIR LAPORAN
