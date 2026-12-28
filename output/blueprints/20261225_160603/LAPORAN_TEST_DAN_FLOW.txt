@@ -1152,36 +1152,68 @@ Implikasi untuk klaim:
 22.3 Test duration
 
   E2E (Playwright, workers=1, 3 browser serial):
-    Total E2E: 832 s (~13.9 menit) untuk 120 test run (40 test × 3 browser, HAPPY-05 skip × 3)
-    Per-stage detail tersedia di: playwright-report/ (HTML) dan test-results/ (trace + screenshot)
-    Target spec: <10 menit total. Status: MELEBIHI target (karena 3 browser dijalankan serial dengan workers=1).
-    Catatan: durasi per-stage tidak tersisa di JSON ringkasan; lihat test-results/*/ untuk trace tiap test.
+    Total E2E (wall clock): 831.9 s (~13.9 menit) untuk 120 test run
+    (40 test × 3 browser, HAPPY-05 skip × 3; 0 fail, 0 flaky)
+    Sum durasi eksekusi test: 812.2 s (selisih ~19.7 s = startup + fixture overhead)
+
+    Per-stage duration (diekstrak dari Playwright JSON reporter):
+      Stage 1  Smoke (smoke.spec.ts):         26.36 s  (9 pass)
+      Stage 2  Happy Path (happy-path.spec.ts): 101.36 s (12 pass, 3 skip)
+      Stage 3  Validasi (validation.spec.ts):  83.20 s  (18 pass)
+      Stage 4  Freshness (freshness.spec.ts):  63.99 s  (12 pass)
+      Stage 5  Error Step 2 (error-step2.spec.ts): 144.04 s (18 pass)
+      Stage 6  Edge Step 3 (edge-step3.spec.ts): 112.44 s (15 pass)
+      Stage 7  URL State (url-state.spec.ts):  120.15 s (15 pass)
+      Stage 8  A11Y (a11y.spec.ts):           114.03 s (12 pass)
+      Stage 9  Perf/Visual (perf-visual.spec.ts): 46.68 s (9 pass)
+      ------------------------------------------------------------
+      TOTAL per-stage:                        812.24 s  (120 pass, 3 skip)
+    Sumber: /tmp/e2e-results5.json (diekstrak via extract_durations.js)
+    Detail trace/screenshot: playwright-report/ dan test-results/
+    Target spec: <10 menit total. Status: MELEBIHI target (karena 3 browser serial workers=1).
 
   Backend unit (pytest):
     test_metric_service.py: ~0.5 s (5 test, semua lolos)
-    test_api.py: ~3.98 s (12 dari 14 lolos; 2 gagal karena environment — tanggal hardcoded test_health, dan DSN socket, bukan bug kode)
+    test_api.py: ~2.53 s (19 test: 12 lolos, 7 gagal karena environment —
+      tanggal hardcoded test_health/NO_DATA, peer auth Unix socket; bukan bug kode)
 
   Frontend unit (vitest):
-    logic.test.ts: 46 ms (18 test)
-    useAnalyze.test.ts: 98 ms (5 test)
-    Total frontend: ~6.6 s (23 test, semua lolos)
+    logic.test.ts + useAnalyze.test.ts: 4.36 s (23 test, semua lolos)
 
-  Cara mengisi:
+  Cara mengisi ulang:
     $ npx playwright test --reporter=json > e2e-results.json
-    $ pytest --durations=0 app/tests/
-    $ npm test -- --reporter=verbose
+    $ node extract_durations.js e2e-results.json
+    $ pytest --cov=app --cov-report=term-missing app/tests/
+    $ cd frontend && npx vitest run --coverage
 
 22.4 Coverage percentage
 
-  Backend (pytest-cov):
-    Belum diukur (pytest-cov belum terpasang di venv).
+  Backend (pytest-cov 7.1.0, coverage 7.18.1):
+    $ .venv/bin/python -m pytest --cov=app --cov-report=term-missing app/tests/
+    TOTAL: 59% (536 statements, 222 missed, 314 covered)
+    Per-file:
+      app/core/config.py            100%  (20 stmts)
+      app/tests/test_metric_service.py 100% (35 stmts)
+      app/routers/metrics.py         92%  (37 stmts, miss 66, 80-87)
+      app/core/test_state.py         89%  (9 stmts, miss 19)
+      app/core/db.py                 86%  (7 stmts, miss 21)
+      app/main.py                    71%  (24 stmts, miss 17-19, 32, 40-41, 46)
+      app/services/metric_service.py 66%  (174 stmts, miss 35, 46-74, 89, 96, 144, 224-288, 322-379, 424, 428-430, 450-451)
+      app/tests/test_api.py          51%  (156 stmts)
+      app/routers/test_seed.py        0%  (74 stmts — test-only endpoint, tidak dipanggil unit/integration, hanya E2E)
     Target spec: tidak ada target minimum.
-    Status: Belum tersedia.
+    Status: TERUKUR — 59%.
 
-  Frontend (vitest --coverage):
-    Belum diukur (@vitest/coverage-v8 belum terpasang di frontend/node_modules).
+  Frontend (@vitest/coverage-v8 2.1.9, vitest 2.1.9):
+    $ cd frontend && npx vitest run --coverage
+    All files: 17.2% Stmts | 59.45% Branch | 19.14% Funcs | 17.2% Lines
+    Per-area:
+      src/lib/     63.28% Stmts (glossary.ts 100%, date.ts 69.64%, api.ts 8.33%)
+      src/hooks/   46.08% Stmts (useAnalyze.ts 85.05%, useUrlState.ts 54.54%, useFreshness.ts 17.02%)
+      src/components/**  0% Stmts (_ui/component hanya dicakup E2E Playwright, bukan unit test)
+    23/23 unit test lolos, durasi 4.36 s.
     Target spec: tidak ada target minimum.
-    Status: Belum tersedia.
+    Status: TERUKUR — 17.2% statements (unit test hanya menguji logika; UI dicakup oleh 120 E2E test run).
 
   Catatan: coverage matrix skenario × test ada di Bab 21.
 
