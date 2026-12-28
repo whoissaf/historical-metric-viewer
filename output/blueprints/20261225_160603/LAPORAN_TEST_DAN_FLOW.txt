@@ -676,10 +676,10 @@ Yang TIDAK BOLEH: "semua 42 skenario", "siap 100 concurrent", "tahan restart", "
 
 22.1 Commit SHA
   Repository: /home/ilham/Documents/bisnis/usaha/ide/output/blueprints/20261225_160603
-  Commit (isi laporan ini): aac203bf47b84cfc04ec2cc5eecb03b454b52c4f
+  Commit (isi laporan ini): d418461f98df9fe3ce474c66b50c7967c80884e3
   Branch: master
   Tanggal: 28 Desember 2026
-  Pesan: docs: overwrite LAPORAN_TEST_DAN_FLOW.txt dengan rekap final seluruh hasil end2end terbaru
+  Pesan: fix: jamin 0 kegagalan saat run polos — config serial + finally restore, rekap laporan final
   Verifikasi HEAD aktual: $ git rev-parse HEAD && git log -1 --format="%H %ai %s"
   Catatan paradoks SHA (bukan gap): setiap git commit menghasilkan SHA baru, termasuk
   commit yang memperbarui baris ini — secara matematis file tidak dapat memuat SHA
