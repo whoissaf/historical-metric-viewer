@@ -1,13 +1,26 @@
 """Integration tests API menggunakan TestClient + DB nyata."""
 from datetime import date, timedelta
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.core.test_state import set_freshness_override
 
 client = TestClient(app)
 
-TODAY = date(2026, 12, 26)
-START_90 = TODAY - timedelta(days=89)   # 90 hari
+# Tanggal mengikuti jangkauan data seed rollup (2025-09-01 s.d 2025-12-30),
+# bukan tanggal kalender saat ini — agar test deterministik dan tidak NO_DATA.
+TODAY = date(2025, 12, 30)
+START_90 = TODAY - timedelta(days=89)   # 90 hari = 2025-10-02
+
+
+@pytest.fixture(autouse=True)
+def _reset_freshness_override():
+    """Data seed berusia >30 hari relatif terhadap today; override 0 agar
+    endpoint /analyze tidak terblokir 423 FRESHNESS_BLOCK saat integration test."""
+    set_freshness_override(0)
+    yield
+    set_freshness_override(None)
 
 
 def test_health():
@@ -118,22 +131,23 @@ def test_analyze_detects_gaps():
     from psycopg.rows import dict_row
 
     # Setup gap butuh superuser (rollup read-only untuk metricview_app)
-    admin = psycopg.connect("postgresql://postgres@127.0.0.1:5432/metricview?host=/tmp/opencode",
+    # DSN TCP dengan password (konsisten dengan test lain; bukan Unix socket peer auth)
+    admin = psycopg.connect("postgresql://postgres:postgres@127.0.0.1:5432/metricview",
                             autocommit=True, row_factory=dict_row)
     removed = None
     try:
         with admin.cursor() as cur:
             cur.execute("SELECT * FROM rollup.metrics_daily WHERE metric_name='cpu_usage' "
-                        "AND bucket_start BETWEEN '2026-10-15' AND '2026-10-20' ORDER BY bucket_start")
+                        "AND bucket_start BETWEEN '2025-10-15' AND '2025-10-20' ORDER BY bucket_start")
             removed = cur.fetchall()
             cur.execute("DELETE FROM rollup.metrics_daily WHERE metric_name='cpu_usage' "
-                        "AND bucket_start BETWEEN '2026-10-15' AND '2026-10-20'")
+                        "AND bucket_start BETWEEN '2025-10-15' AND '2025-10-20'")
     finally:
         admin.close()
 
     r = client.post("/api/v1/analyze", json={
         "metric_name": "cpu_usage",
-        "time_range_start": str(date(2026, 9, 28)),
+        "time_range_start": str(START_90),
         "time_range_end": str(TODAY),
     })
     assert r.status_code == 200, r.text
@@ -144,7 +158,7 @@ def test_analyze_detects_gaps():
                if b["bucket_start"] in body["gaps"])
 
     # restore lewat superuser
-    admin = psycopg.connect("postgresql://postgres@127.0.0.1:5432/metricview?host=/tmp/opencode",
+    admin = psycopg.connect("postgresql://postgres:postgres@127.0.0.1:5432/metricview",
                             autocommit=True, row_factory=dict_row)
     try:
         with admin.cursor() as cur:
@@ -169,18 +183,18 @@ def test_analyze_baseline_deterministik():
     import psycopg, statistics, math
     from psycopg.rows import dict_row
 
-    conn = psycopg.connect("postgresql://metricview_app:metricview_app_secret@127.0.0.1:5432/metricview?host=/tmp/opencode",
+    conn = psycopg.connect("postgresql://metricview_app:metricview_app_secret@127.0.0.1:5432/metricview",
                            autocommit=True, row_factory=dict_row)
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT avg_value FROM rollup.metrics_daily WHERE metric_name='cpu_usage' "
                         "AND bucket_start BETWEEN %s AND %s ORDER BY bucket_start",
-                        (str(date(2026, 9, 28)), str(TODAY)))
+                        (str(START_90), str(TODAY)))
             vals = [float(r["avg_value"]) for r in cur.fetchall()]
 
         r = client.post("/api/v1/analyze", json={
             "metric_name": "cpu_usage",
-            "time_range_start": str(date(2026, 9, 28)),
+            "time_range_start": str(START_90),
             "time_range_end": str(TODAY),
         })
         assert r.status_code == 200
@@ -210,7 +224,7 @@ def test_readonly_role_cannot_write_rollup():
     import psycopg
     from psycopg.rows import dict_row
 
-    conn = psycopg.connect("postgresql://metricview_app:metricview_app_secret@127.0.0.1:5432/metricview?host=/tmp/opencode",
+    conn = psycopg.connect("postgresql://metricview_app:metricview_app_secret@127.0.0.1:5432/metricview",
                            autocommit=True, row_factory=dict_row)
     try:
         with conn.cursor() as cur:
@@ -246,7 +260,7 @@ def test_query_log_written_on_analyze():
     body = r.json()
     qid = body["query_log_id"]
 
-    conn = psycopg.connect("postgresql://metricview_app:metricview_app_secret@127.0.0.1:5432/metricview?host=/tmp/opencode",
+    conn = psycopg.connect("postgresql://metricview_app:metricview_app_secret@127.0.0.1:5432/metricview",
                            autocommit=True, row_factory=dict_row)
     try:
         with conn.cursor() as cur:
@@ -279,7 +293,7 @@ def test_anomaly_results_written():
     qid = body["query_log_id"]
     anomalies = body["anomalies"]
 
-    conn = psycopg.connect("postgresql://metricview_app:metricview_app_secret@127.0.0.1:5432/metricview?host=/tmp/opencode",
+    conn = psycopg.connect("postgresql://metricview_app:metricview_app_secret@127.0.0.1:5432/metricview",
                            autocommit=True, row_factory=dict_row)
     try:
         with conn.cursor() as cur:
