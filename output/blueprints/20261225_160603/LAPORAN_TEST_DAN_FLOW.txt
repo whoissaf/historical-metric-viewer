@@ -1118,15 +1118,24 @@ Implikasi untuk klaim:
 22.1 Commit SHA
 
   Repository: /home/ilham/Documents/bisnis/usaha/ide/output/blueprints/20261225_160603
-  Commit: ed3921b71b9fc552702b4c83f3dd1ba2e76a7c33
+  Commit (isi laporan ini): fa5d3f681d3b61f3d0642d833d9222eac9dd83dd
   Branch: master
   Tanggal: 28 Desember 2026
-  Pesan: chore: update Bab 22.1 commit SHA to HEAD
+  Pesan: feat: lengkapi Bab 22 coverage percentage & per-stage E2E duration
 
-  Verifikasi:
+  Verifikasi HEAD aktual:
     $ git rev-parse HEAD
     $ git branch --show-current
     $ git log -1 --format="%H %ai %s"
+
+  Catatan paradoks SHA (penting — bukan gap):
+    Setiap `git commit` menghasilkan SHA baru, termasuk commit yang memperbarui
+    baris SHA ini. Karena itu secara matematis tidak mungkin bagi sebuah file
+    untuk memuat SHA commit terakhirnya sendiri. SHA di atas adalah commit yang
+    memuat SELURUH isi verifikasi laporan ini (Bab 1–22 lengkap: hasil E2E,
+    coverage, per-stage duration, read-only & DB write verification). Commit
+    setelahnya hanya memperbarui baris SHA ini — tidak mengubah hasil test,
+    coverage, maupun isi laporan. Untuk HEAD saat ini, jalankan `git rev-parse HEAD`.
 
 22.2 Environment
 
