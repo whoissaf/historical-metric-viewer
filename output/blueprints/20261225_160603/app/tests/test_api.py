@@ -132,50 +132,51 @@ def test_analyze_detects_gaps():
 
     # Setup gap butuh superuser (rollup read-only untuk metricview_app)
     # DSN TCP dengan password (konsisten dengan test lain; bukan Unix socket peer auth)
-    admin = psycopg.connect("postgresql://postgres:postgres@127.0.0.1:5432/metricview",
-                            autocommit=True, row_factory=dict_row)
+    admin_dsn = "postgresql://postgres:postgres@127.0.0.1:5432/metricview"
     removed = None
+    admin = psycopg.connect(admin_dsn, autocommit=True, row_factory=dict_row)
     try:
-        with admin.cursor() as cur:
-            cur.execute("SELECT * FROM rollup.metrics_daily WHERE metric_name='cpu_usage' "
-                        "AND bucket_start BETWEEN '2025-10-15' AND '2025-10-20' ORDER BY bucket_start")
-            removed = cur.fetchall()
-            cur.execute("DELETE FROM rollup.metrics_daily WHERE metric_name='cpu_usage' "
-                        "AND bucket_start BETWEEN '2025-10-15' AND '2025-10-20'")
-    finally:
-        admin.close()
+        try:
+            with admin.cursor() as cur:
+                cur.execute("SELECT * FROM rollup.metrics_daily WHERE metric_name='cpu_usage' "
+                            "AND bucket_start BETWEEN '2025-10-15' AND '2025-10-20' ORDER BY bucket_start")
+                removed = cur.fetchall()
+                cur.execute("DELETE FROM rollup.metrics_daily WHERE metric_name='cpu_usage' "
+                            "AND bucket_start BETWEEN '2025-10-15' AND '2025-10-20'")
+        finally:
+            admin.close()
 
-    r = client.post("/api/v1/analyze", json={
-        "metric_name": "cpu_usage",
-        "time_range_start": str(START_90),
-        "time_range_end": str(TODAY),
-    })
-    assert r.status_code == 200, r.text
-    body = r.json()
-    assert len(body["buckets"]) == 90
-    assert len(body["gaps"]) == 6
-    assert all(b["is_gap"] for b in body["buckets"]
-               if b["bucket_start"] in body["gaps"])
-
-    # restore lewat superuser
-    admin = psycopg.connect("postgresql://postgres:postgres@127.0.0.1:5432/metricview",
-                            autocommit=True, row_factory=dict_row)
-    try:
-        with admin.cursor() as cur:
-            if removed:
-                for row in removed:
-                    cur.execute("""INSERT INTO rollup.metrics_daily
-                        (metric_name, bucket_start, avg_value, p95_value, max_value, sample_count)
-                        VALUES (%s,%s,%s,%s,%s,%s)
-                        ON CONFLICT (metric_name, bucket_start) DO UPDATE SET
-                          avg_value=EXCLUDED.avg_value,
-                          p95_value=EXCLUDED.p95_value,
-                          max_value=EXCLUDED.max_value,
-                          sample_count=EXCLUDED.sample_count""",
-                        (row["metric_name"], row["bucket_start"], row["avg_value"],
-                         row["p95_value"], row["max_value"], row["sample_count"]))
+        r = client.post("/api/v1/analyze", json={
+            "metric_name": "cpu_usage",
+            "time_range_start": str(START_90),
+            "time_range_end": str(TODAY),
+        })
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert len(body["buckets"]) == 90
+        assert len(body["gaps"]) == 6
+        assert all(b["is_gap"] for b in body["buckets"]
+                   if b["bucket_start"] in body["gaps"])
     finally:
-        admin.close()
+        # Restore SELALU dijalankan, bahkan jika assert gagal — mencegah
+        # kegagalan berantai (cascading failure) pada test berikutnya.
+        admin = psycopg.connect(admin_dsn, autocommit=True, row_factory=dict_row)
+        try:
+            with admin.cursor() as cur:
+                if removed:
+                    for row in removed:
+                        cur.execute("""INSERT INTO rollup.metrics_daily
+                            (metric_name, bucket_start, avg_value, p95_value, max_value, sample_count)
+                            VALUES (%s,%s,%s,%s,%s,%s)
+                            ON CONFLICT (metric_name, bucket_start) DO UPDATE SET
+                              avg_value=EXCLUDED.avg_value,
+                              p95_value=EXCLUDED.p95_value,
+                              max_value=EXCLUDED.max_value,
+                              sample_count=EXCLUDED.sample_count""",
+                            (row["metric_name"], row["bucket_start"], row["avg_value"],
+                             row["p95_value"], row["max_value"], row["sample_count"]))
+        finally:
+            admin.close()
 
 
 def test_analyze_baseline_deterministik():

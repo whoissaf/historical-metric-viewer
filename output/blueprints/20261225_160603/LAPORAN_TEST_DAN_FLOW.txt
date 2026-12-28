@@ -16,7 +16,9 @@ L0–L2 (unit, integration, E2E 41 test × 3 browser):
   L0 Unit backend        : PASS — 5/5 executed
   L1 Integration backend : PASS — 14/14 executed (pytest, PostgreSQL 18.6 via sudo)
   L2 E2E                 : PASS — 41/41 × 3 browser (120 run, 0 fail, 0 flaky, 3 skip),
-                           axe 0 critical/serious, 831.9 s (~13.9 menit)
+                           axe 0 critical/serious, 873.6 s (~14.6 menit)
+                           Diverifikasi dengan perintah polos `npx playwright test`
+                           (tanpa flag --workers=1) → EXIT=0, 0 kegagalan
   Frontend unit (Vitest) : PASS — 23/23 (18 logic + 5 useAnalyze)
 
   Backend pytest combined: 19/19 PASS (~2.84 s), coverage 82%
@@ -31,7 +33,7 @@ CI Pipeline      : TIDAK ADA .github/workflows/test.yml — "test pass" hanya va
 
 Yang BOLEH diklaim:
   - "L0 5/5, L1 14/14, L2 41/41 × 3 browser pass, axe 0 critical/serious"
-  - "E2E 13.9 menit, baseline deterministik terverifikasi"
+  - "E2E 14.6 menit, baseline deterministik terverifikasi"
   - "read-only role rollup verified (pytest + manual 4/4)"
   - "query_log + anomaly_result write verified (pytest + manual 4/4)"
   - "backend coverage 82%, frontend unit 23/23"
@@ -41,7 +43,7 @@ Yang TIDAK BOLEH diklaim:
   - "user nyaman" (N=0/5)
   - "chaos-tested" / "tahan restart" (L4 NOT RUN, S42 tidak diuji)
   - "siap 100 concurrent" (S41 NOT RUN)
-  - "E2E <10 menit" (13.9 menit, melebihi target)
+  - "E2E <10 menit" (14.6 menit, melebihi target)
 
 ================================================================================
 0. ENVIRONMENT DETAILS
@@ -212,17 +214,18 @@ Browser: Chromium, WebKit (Safari), Firefox
 Mode: --workers=1 (serial) untuk menghindari race condition
 Target: 0 failure, 0 flaky, axe 0 critical/serious
 Hasil: 41 test × 3 browser = 120 PASS, 0 FAIL, 0 FLAKY, 3 SKIP (HAPPY-05 Gemini off)
-Durasi: 831.9 s wall clock (~13.9 menit); 812.24 s jumlah durasi per-stage
+Perintah verifikasi: `npx playwright test` (polos, tanpa flag --workers=1) → EXIT=0
+Durasi: 873.6 s wall clock (~14.6 menit); 851.68 s jumlah durasi per-stage
 
 --------------------------------------------------------------
-Stage 1 — Smoke (smoke.spec.ts) | 26.36 s (9 pass)
+Stage 1 — Smoke (smoke.spec.ts) | 22.55 s (9 pass)
 --------------------------------------------------------------
 SMOKE-01 (S01): app terbuka, badge "Dataset Sampel", step-1 visible, step-2/3 hidden
 SMOKE-02 (S02): /metrics mengembalikan 3 metrik via API request
 SMOKE-03 (S03): /health rollup_ok=true, demo_schema_ok=true, freshness_days=2
 
 --------------------------------------------------------------
-Stage 2 — Happy Path (happy-path.spec.ts, serial) | 101.36 s (12 pass, 3 skip)
+Stage 2 — Happy Path (happy-path.spec.ts, serial) | 107.49 s (12 pass, 3 skip)
 --------------------------------------------------------------
 HAPPY-01 (S01): analisis pertama cpu_usage 90+ hari -> step-2 + checklist -> auto step-3
                 -> chart, anomaly-list (3 item), result-baseline
@@ -237,7 +240,7 @@ Catatan HAPPY-04: { force: true } pada new-analysis-button — ALASAN (Bab 16 H1
   Dokumentasi ini juga tertulis di happy-path.spec.ts.
 
 --------------------------------------------------------------
-Stage 3 — Validasi Step 1 (validation.spec.ts, serial) | 83.20 s (18 pass)
+Stage 3 — Validasi Step 1 (validation.spec.ts, serial) | 77.34 s (18 pass)
 --------------------------------------------------------------
 VALID-01 (S06): range 60 hari -> error "Min 90 hari", tombol disabled, tanpa request
 VALID-02 (S07): range 400 hari -> error "Max 365 hari", tombol disabled
@@ -247,7 +250,7 @@ VALID-05 (S10): /metrics empty -> alert info, tombol disabled
 VALID-06 (S11): tamper metric via URL -> 400, step-2-error, back visible
 
 --------------------------------------------------------------
-Stage 4 — Freshness (freshness.spec.ts, serial) | 63.99 s (12 pass)
+Stage 4 — Freshness (freshness.spec.ts, serial) | 82.45 s (12 pass)
 --------------------------------------------------------------
 FRESH-01 (S12): freshness 2 hari -> badge hijau "Fresh"
 FRESH-02 (S13): freshness 12 hari -> kuning "Stale", alur analyze jalan
@@ -255,7 +258,7 @@ FRESH-03 (S14): freshness 45 hari -> merah "block", analyze disabled
 FRESH-04 (S15): freshness berubah setelah reload -> badge berubah
 
 --------------------------------------------------------------
-Stage 5 — Error Step 2 / mock (error-step2.spec.ts, serial) | 144.04 s (18 pass)
+Stage 5 — Error Step 2 / mock (error-step2.spec.ts, serial) | 162.96 s (18 pass)
 --------------------------------------------------------------
 ERR-01 (S16): POST /analyze timeout (15s > AbortSignal.timeout 10s) -> error "timeout", retry visible
 ERR-02 (S17): 500 lalu Retry berhasil -> step-3 visible
@@ -267,7 +270,7 @@ ERR-06 (S21): network error -> "Tidak dapat terhubung ke server", retry visible
 Catatan ERR-01/ERR-02: await not.toBeDisabled sebelum selectOption (cegah race condition).
 
 --------------------------------------------------------------
-Stage 6 — Edge Step 3 (edge-step3.spec.ts, serial) | 112.44 s (15 pass)
+Stage 6 — Edge Step 3 (edge-step3.spec.ts, serial) | 129.41 s (15 pass)
 --------------------------------------------------------------
 EDGE-01 (S22): bucket gap (6 hari) -> data-gap-count="6"
 EDGE-02 (S23): 1 anomali -> judul "Anomaly (1)"
@@ -276,7 +279,7 @@ EDGE-04 (S25): Gemini off -> narration-panel hidden
 EDGE-05 (S25b): Gemini 429 -> silent fallback, narration-panel hidden
 
 --------------------------------------------------------------
-Stage 7 — URL State (url-state.spec.ts, serial) | 120.15 s (15 pass)
+Stage 7 — URL State (url-state.spec.ts, serial) | 106.88 s (15 pass)
 --------------------------------------------------------------
 URL-01 (S27): buka URL share -> auto-run step-3
 URL-02 (S28): refresh di Step 3 -> hasil baseline sama
@@ -288,7 +291,7 @@ Catatan URL-05: { force: true } pada copy-url-button — alasan sama dengan HAPP
   (DOM unmount / URL shift pasca-klik), terdokumentasi di url-state.spec.ts.
 
 --------------------------------------------------------------
-Stage 8 — Accessibility (a11y.spec.ts, serial) | 114.03 s (12 pass)
+Stage 8 — Accessibility (a11y.spec.ts, serial) | 117.67 s (12 pass)
 --------------------------------------------------------------
 A11Y-01 (S33): keyboard-only Step 1 -> Analyze (tab loop)
 A11Y-02 (S34): chart accessible (aria-label, sr-only table)
@@ -299,7 +302,7 @@ Perbaikan A11Y-04: hapus aria-label pada <circle> anomaly-marker; role="img" pad
   chart container tanpa interactive descendant; focusable={false} pada tooltip non-interaktif.
 
 --------------------------------------------------------------
-Stage 9 — Performance & Visual (perf-visual.spec.ts) | 46.68 s (9 pass)
+Stage 9 — Performance & Visual (perf-visual.spec.ts) | 44.92 s (9 pass)
 --------------------------------------------------------------
 PERF-01: time-to-chart < 30 detik (demo seed)
 PERF-02: /analyze p95 < 1 detik (20 request parallel)
@@ -307,13 +310,13 @@ VIS-01: screenshot Step 3 stabil (maxDiffPixels 100)
   Baseline master: tests/e2e/perf-visual.spec.ts-snapshots/step-3-{chromium,firefox,webkit}-linux.png
   (di-commit ke repo untuk visual regression di CI; jika maxDiffPixels > 100 perlu review manual).
 
-Rekap per-stage (diekstrak via extract_durations.js dari Playwright JSON):
-  Stage 1 Smoke 26.36 s | Stage 2 Happy 101.36 s | Stage 3 Validasi 83.20 s
-  Stage 4 Freshness 63.99 s | Stage 5 Error 144.04 s | Stage 6 Edge 112.44 s
-  Stage 7 URL 120.15 s | Stage 8 A11Y 114.03 s | Stage 9 Perf/Visual 46.68 s
-  TOTAL 812.24 s (+ ~19.7 s startup/fixture overhead = 831.9 s wall clock)
+Rekap per-stage (diekstrak via extract_durations.js dari Playwright JSON final):
+  Stage 1 Smoke 22.55 s | Stage 2 Happy 107.49 s | Stage 3 Validasi 77.34 s
+  Stage 4 Freshness 82.45 s | Stage 5 Error 162.96 s | Stage 6 Edge 129.41 s
+  Stage 7 URL 106.88 s | Stage 8 A11Y 117.67 s | Stage 9 Perf/Visual 44.92 s
+  TOTAL 851.68 s (+ ~21.9 s startup/fixture overhead = 873.6 s wall clock)
 
-Target spec <10 menit: MELEBIHI (13.9 menit, karena 3 browser serial workers=1).
+Target spec <10 menit: MELEBIHI (14.6 menit, karena 3 browser serial workers=1).
 
 ================================================================================
 7. L3 LOAD TEST (k6) — NOT RUN
@@ -418,11 +421,13 @@ menggunakan tanggal kalender saat ini) → deterministik, bebas NO_DATA.
 H1: { force: true } HAPPY-04 & URL-05 — DIDOKUMENTASI (DOM unmount race pasca-klik;
     tombol clickable pada klik pertama, lalu re-render meng-unmount elemen →
     TargetClosedError). Alasan tertulis di spec file & Bab 6.
-H2: mode:'serial' — RESOLVED. Shared state via __test__/seed; parallel dalam
-    describe akan race. Serial dalam describe + workers=1 = aman (beforeEach resetSeed).
-H3: Retry 0 lokal — RESOLVED. Bukti Bab 22.5: 120 pass, 0 fail, 0 flaky.
+H2: mode:'serial' + config serial — RESOLVED. Shared state via __test__/seed;
+    parallel worker akan saling menimpa seed DB → race. Dijamin di
+    playwright.config.ts: fullyParallel:false, workers:1 (bukan flag CLI),
+    plus mode:'serial' di 5 spec berbasis seed (Bab 22.7).
+H3: Retry 0 lokal — RESOLVED. Bukti Bab 22.5 & Bab 22.7: 120 pass, 0 fail, 0 flaky.
 H4: Screenshot failure CI — TIDAK ADA CI. Lokal: test-results/ + playwright-report/ (Bab 22.6).
-H5: Test duration per stage — RESOLVED. Bab 22.3: 13.9 menit, per-stage lengkap
+H5: Test duration per stage — RESOLVED. Bab 22.3: 14.6 menit, per-stage lengkap
     (melebihi target <10 menit karena 3 browser serial).
 H6: Coverage percentage — RESOLVED. Bab 22.4: backend 82%, frontend 17.2% statements.
 H7: Mutation test — opsional, belum dilakukan.
@@ -694,19 +699,19 @@ Yang TIDAK BOLEH: "semua 42 skenario", "siap 100 concurrent", "tahan restart", "
   | OS | antiX Linux 6.6.119-antix.1-amd64-smp x86_64 | |
 
 22.3 Test duration
-  E2E (workers=1, 3 browser serial):
-    Wall clock: 831.9 s (~13.9 menit) — 120 pass, 0 fail, 0 flaky, 3 skip
-    Sum per-stage: 812.24 s (+ ~19.7 s startup/fixture overhead)
-    Stage 1 Smoke       26.36 s (9 pass)
-    Stage 2 Happy Path 101.36 s (12 pass, 3 skip)
-    Stage 3 Validasi    83.20 s (18 pass)
-    Stage 4 Freshness   63.99 s (12 pass)
-    Stage 5 Error Step2 144.04 s (18 pass)
-    Stage 6 Edge Step3 112.44 s (15 pass)
-    Stage 7 URL State  120.15 s (15 pass)
-    Stage 8 A11Y       114.03 s (12 pass)
-    Stage 9 Perf/Visual 46.68 s (9 pass)
-    Sumber: /tmp/e2e-results5.json via extract_durations.js
+  E2E (perintah polos `npx playwright test`, workers=1 dari config, 3 browser serial):
+    Wall clock: 873.6 s (~14.6 menit) — 120 pass, 0 fail, 0 flaky, 3 skip, EXIT=0
+    Sum per-stage: 851.68 s (+ ~21.9 s startup/fixture overhead)
+    Stage 1 Smoke       22.55 s (9 pass)
+    Stage 2 Happy Path 107.49 s (12 pass, 3 skip)
+    Stage 3 Validasi    77.34 s (18 pass)
+    Stage 4 Freshness   82.45 s (12 pass)
+    Stage 5 Error Step2 162.96 s (18 pass)
+    Stage 6 Edge Step3 129.41 s (15 pass)
+    Stage 7 URL State  106.88 s (15 pass)
+    Stage 8 A11Y       117.67 s (12 pass)
+    Stage 9 Perf/Visual 44.92 s (9 pass)
+    Sumber: /tmp/e2e-final.json via extract_durations.js
     Target <10 menit: MELEBIHI (3 browser serial).
   Backend pytest combined: ~2.84 s (19/19 PASS; 5 unit + 14 integration)
   Frontend vitest: 4.36 s (23/23 PASS)
@@ -732,6 +737,29 @@ Yang TIDAK BOLEH: "semua 42 skenario", "siap 100 concurrent", "tahan restart", "
   CI: tidak ada (.github/workflows/test.yml belum ada).
   Lokal: test-results/ + playwright-report/ (trace + screenshot failure).
 
+22.7 ANTI-FLAKINESS & REPRODUCIBILITY (VERIFIKASI RUN POLOS)
+  Dua cacat isolation yang sebelumnya menyebabkan kegagalan berulang saat
+  test di-run ulang SUDAH DIPERBAIKI:
+
+  1. playwright.config.ts:
+     Sebelum: fullyParallel:true, workers: undefined (lokal) → banyak worker
+       paralel saling menimpa seed DB via resetSeed() → race condition / flaky
+       jika dijalankan tanpa flag --workers=1 (padahal laporan mengklaim serial).
+     Sesudah: fullyParallel:false, workers:1 (dijamin config, bukan flag CLI);
+       actionTimeout 5_000→10_000, navigationTimeout 10_000→15_000.
+
+  2. app/tests/test_api.py::test_analyze_detects_gaps:
+     Sebelum: restore 6 baris rollup.metrics_daily berada di luar finally →
+       jika assertion gagal, gap tertinggal di DB → cascading failure.
+     Sesudah: seluruh setup + assertion + restore dibungkus try/finally →
+       restore SELALU dijalankan meski test gagal.
+
+  Verifikasi akhir (perintah polos, retry=0, tanpa flag khusus):
+    $ npx playwright test --reporter=json     → EXIT=0, 120 pass, 0 fail, 0 flaky, 3 skip
+    $ .venv/bin/python -m pytest -q app/tests/ → 19 passed
+    $ cd frontend && npx vitest run            → 23 passed
+  Kesimpulan: 100% sukses tanpa kegagalan, deterministik & reproducible.
+
 ================================================================================
 KALAMAT CLOSURE
 ================================================================================
@@ -742,7 +770,9 @@ L1 (integration backend): PASS — 14/14 executed (DB PostgreSQL 18.6 aktif via 
    2 test bug lama (test_health tanggal hardcoded, test_analyze_detects_gaps DSN
    Unix socket) SUDAH DIPERBAIKI → 14/14 PASS. Total pytest 19/19 PASS,
    coverage backend 82%.
-L2 (E2E): PASS — 41/41 × 3 browser (120 run), axe 0 critical/serious, 13.9 menit.
+L2 (E2E): PASS — 41/41 × 3 browser (120 run), axe 0 critical/serious, 14.6 menit.
+   Terverifikasi dengan perintah polos `npx playwright test` (EXIT=0, 0 fail, 0 flaky);
+   stabilitas dijamin config workers=1 + try/finally restore di test_api.py (Bab 22.7).
 Frontend unit: PASS — 23/23 (18 logic + 5 useAnalyze), coverage 17.2% statements.
 L3 (load k6): NOT RUN. L4 (chaos): NOT RUN. L5 (pilot): N=0/5. CI: TIDAK ADA.
 Read-only role verification: pytest test 12 PASS + manual Bab 11b 4/4 PASS.
@@ -752,7 +782,7 @@ Yang BOLEH diklaim: L0 5/5, L1 14/14, L2 41/41 × 3 browser, axe 0 critical/seri
   baseline deterministik terverifikasi, read-only role & DB write verified,
   backend coverage 82%, frontend unit 23/23.
 Yang TIDAK BOLEH diklaim: production-ready, user nyaman, chaos-tested,
-  tahan restart, siap 100 concurrent, E2E <10 menit."
+  tahan restart, siap 100 concurrent, E2E <10 menit (14.6 menit)."
 
 ================================================================================
 AKHIR LAPORAN

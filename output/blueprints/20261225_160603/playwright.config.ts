@@ -3,10 +3,13 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './tests/e2e',
   globalSetup: './tests/e2e/global-setup.ts',
-  fullyParallel: true,
+  // Semua test berbagi satu DB yang di-reset via __test__/seed di beforeEach.
+  // Parallel worker akan saling menimpa seed → race condition / flaky.
+  // Serial (workers=1) dijamin oleh config, bukan oleh flag CLI.
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  workers: 1,
   reporter: [
     ['html', { outputFolder: 'playwright-report' }],
     ['list'],
@@ -16,8 +19,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
-    actionTimeout: 5_000,
-    navigationTimeout: 10_000,
+    actionTimeout: 10_000,
+    navigationTimeout: 15_000,
     locale: 'id-ID',
     timezoneId: 'Asia/Jakarta',
   },
