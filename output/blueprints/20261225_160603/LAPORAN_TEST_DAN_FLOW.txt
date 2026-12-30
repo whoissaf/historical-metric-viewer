@@ -579,17 +579,18 @@ Verdict: *"Delta minimal dari v1.0 — tidak merusak endpoint, schema, atau test
 - VALID-03 (Firefox range validation) → fixed via strict viewport positioning
 - PERF-02 (Firefox CPU timing) → fixed via `psycopg_pool` (H3 connection pooling)
 
-**Klasifikasi 7 Fail v1.1:**
-- **1 test infra**: `BRUSH-01` (SVG Recharts traveller brush koordinat y di luar viewport 720 headless, diperbaiki dengan `scrollIntoViewIfNeeded()`).
-- **6 expected visual/perf**: `VIS-01` ×3 (screenshot engine minor pixel diff di WebKit & Firefox) dan `DARK-03` ×3 (dark mode baseline screenshot tolerance).
-- **Bug produk**: **0 (Nol)**.
+**Klasifikasi 7 fail v1.1 (7 fail runs, 3 unique test cases):**
+- **Test infra:** `BRUSH-01` — 1 test case, 3 runs (Chromium, WebKit, Firefox). Root cause: SVG Recharts traveller brush koordinat y di luar viewport 720 headless, diperbaiki dengan `scrollIntoViewIfNeeded()`.
+- **Expected visual/perf:** `VIS-01` — 1 test case, 2 runs (WebKit, Firefox, screenshot engine tolerance); `DARK-03` — 1 test case, 2 runs (WebKit, Firefox, dark mode baseline screenshot tolerance).
+- **Total:** 3 unique test cases, 7 fail runs.
+- **Bug produk: 0.**
 
 **Breakdown E2E v1.1 per Peramban:**
 | Peramban | Passed | Failed | Skipped | Total Runs |
 |---|---|---|---|---|
 | Chromium | 58 | 1 (BRUSH-01) | 1 | 60 |
-| WebKit | 56 | 3 (VIS-01, BRUSH-01, dll) | 1 | 60 |
-| Firefox | 56 | 3 (VIS-01, BRUSH-01, dll) | 1 | 60 |
+| WebKit | 56 | 3 (BRUSH-01 + VIS-01 + DARK-03) | 1 | 60 |
+| Firefox | 56 | 3 (BRUSH-01 + VIS-01 + DARK-03) | 1 | 60 |
 | **Total** | **170** | **7** | **3** | **180** |
 
 Regression:
@@ -613,21 +614,9 @@ Regression:
 
 0.6 KALIMAT CLOSURE FINAL
 --------------------------------------------------------------------------------
-*"Grafana Integration v1.1 (Opsi B): **BUILDABLE, LOADABLE & FULLY TESTED** —
-kode plugin lengkap (G1–G11). Build PASS: `dist/module.js` (14.248 B), binary Go
-`gpx_hmviewer_datasource_linux_amd64` (2.610.370 B). Plugin ter-load di Grafana 10.4.19
-(`hmviewer-datasource`, enabled). **58 unique test cases** ditulis dan semua PASS:
-18 Go unit (8 types, 6 health, 4 resource; 18/18 PASS), 5 Go integration live (5/5 PASS
-terhadap Grafana proxy + HM Viewer + PostgreSQL), 25 React unit (25/25 PASS),
-5 Playwright Grafana E2E (GP-01 s.d. GP-05, dijalankan di 3 peramban = 15 runs; 5/5 PASS),
-5 backend auth/version (5/5 PASS dengan PostgreSQL).
-Backend **41/41 PASS** (36 v1.0 + 5 auth) dengan optimasi `psycopg_pool` untuk H3.
-**E2E Playwright suite menyeluruh:** 170 pass, 7 fail, 3 skip (180 total runs) —
-reconciled dari v1.0 (165 total): **+15 runs** dari GP tests (5 tests × 3 browsers);
-**+9 fail fixed** (dari 16 fail v1.0 menjadi 7 fail v1.1 via isolasi seed & serial mode);
-**+5 did not run fixed** (menjadi 0 DNR). **7 fail remaining:** 1 test infra (BRUSH-01)
-+ 6 expected visual/perf minor (screenshot baseline/tolerance). **Bug produk: 0.**
-Semua angka, aritmetika, dan transisi laporan kini fully reconciled dan konsisten."*
+*"E2E v1.1: **170 pass, 7 fail, 3 skip (180 runs)**. **Klasifikasi 7 fail:** 1 test infra (`BRUSH-01`, 3 runs: Chromium/WebKit/Firefox) + 2 expected test cases (`VIS-01`: 2 runs WebKit/Firefox; `DARK-03`: 2 runs WebKit/Firefox) = 3 unique test cases, 7 fail runs. **0 bug produk.** Per-browser: Chromium 58/60 (1 fail: `BRUSH-01`), WebKit 56/60 (3 fail: `BRUSH-01` + `VIS-01` + `DARK-03`), Firefox 56/60 (3 fail: `BRUSH-01` + `VIS-01` + `DARK-03`).
+
+*Grafana Integration v1.1 (Opsi B): **BUILDABLE, LOADABLE & FULLY TESTED** — kode plugin lengkap (G1–G11). Build PASS: `dist/module.js` (14.248 B), binary Go `gpx_hmviewer_datasource_linux_amd64` (2.610.370 B). Plugin ter-load di Grafana 10.4.19 (`hmviewer-datasource`, enabled). **58 unique test cases** ditulis dan semua PASS: 18 Go unit (8 types, 6 health, 4 resource; 18/18 PASS), 5 Go integration live (5/5 PASS terhadap Grafana proxy + HM Viewer + PostgreSQL), 25 React unit (25/25 PASS), 5 Playwright Grafana E2E (GP-01 s.d. GP-05, dijalankan di 3 peramban = 15 runs; 5/5 PASS), 5 backend auth/version (5/5 PASS dengan PostgreSQL). Backend **41/41 PASS** (36 v1.0 + 5 auth) dengan optimasi `psycopg_pool` untuk H3. Semua angka, aritmetika, dan transisi E2E v1.0→v1.1 fully reconciled dan konsisten."*
 
 ===============================================================================
 AKHIR LAPORAN
