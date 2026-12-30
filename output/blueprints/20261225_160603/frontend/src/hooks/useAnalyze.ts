@@ -52,23 +52,26 @@ export function useAnalyze() {
       setChecklist(LOADING_CHECKLIST);
 
       try {
+        const payload = {
+          metric_name: selection.metricName,
+          time_range_start: selection.startDate,
+          time_range_end: selection.endDate,
+          ...(selection.granularity && selection.granularity !== 'day'
+            ? { granularity: selection.granularity }
+            : {}),
+          ...(selection.anomalyConfig && Object.keys(selection.anomalyConfig).length > 0
+            ? { anomaly_config: selection.anomalyConfig }
+            : {}),
+        };
         let response: AnalyzeResponse;
         if (queryLogId !== undefined) {
           try {
             response = await fetchAnalyzeById(queryLogId);
           } catch {
-            response = await postAnalyze({
-              metric_name: selection.metricName,
-              time_range_start: selection.startDate,
-              time_range_end: selection.endDate,
-            });
+            response = await postAnalyze(payload);
           }
         } else {
-          response = await postAnalyze({
-            metric_name: selection.metricName,
-            time_range_start: selection.startDate,
-            time_range_end: selection.endDate,
-          });
+          response = await postAnalyze(payload);
         }
 
         if (currentRun !== runId.current) return;

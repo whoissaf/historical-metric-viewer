@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from psycopg.rows import dict_row
 
-from app.core.db import get_connection
+from app.core.schema import METRIC_METADATA, ensure_schema
 from app.core.test_state import is_test_mode, set_freshness_override
 
 # Rollup sengaja read-only untuk role app (ADR-001); seed test memakai role admin.
@@ -22,11 +22,7 @@ router = APIRouter(prefix="/api/v1/__test__")
 DEFAULT_METRICS = ["cpu_usage", "mem_usage", "disk_io"]
 DEFAULT_RANGE = {"start": "2025-09-01", "end": "2025-12-30"}
 DEFAULT_ANOMALIES = {"cpu_usage": 3, "mem_usage": 2, "disk_io": 0}
-DESCRIPTIONS = {
-    "cpu_usage": "CPU usage percent aggregated daily",
-    "mem_usage": "Memory usage percent aggregated daily",
-    "disk_io": "Disk I/O operations per second aggregated daily",
-}
+DESCRIPTIONS = {k: v["description"] for k, v in METRIC_METADATA.items()}
 ANOMALY_VALUES = {"cpu_usage": 95.0, "mem_usage": 95.0, "disk_io": 2380.0}
 
 
@@ -88,17 +84,22 @@ def seed(payload: SeedRequest):
             mx = round(avg + (2.0 if is_anomaly else 6.0), 2)
             rows.append((metric, day, avg, p95, mx, 1440))
 
+    ensure_schema(TEST_ADMIN_DSN)
     with psycopg.connect(TEST_ADMIN_DSN, autocommit=True, row_factory=dict_row) as conn:
         with conn.cursor() as cur:
-            for metric, description in DESCRIPTIONS.items():
+            for metric, meta in METRIC_METADATA.items():
                 cur.execute(
                     """
-                    INSERT INTO demo.metric_allowlist (metric_name, description)
-                    VALUES (%s, %s)
-                    ON CONFLICT (metric_name) DO UPDATE SET description = EXCLUDED.description
+                    INSERT INTO demo.metric_allowlist (metric_name, description, unit, owner)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (metric_name) DO UPDATE SET
+                        description = EXCLUDED.description,
+                        unit = EXCLUDED.unit,
+                        owner = EXCLUDED.owner
                     """,
-                    (metric, description),
+                    (metric, meta["description"], meta["unit"], meta["owner"]),
                 )
+            cur.execute("DELETE FROM demo.annotation")
             cur.execute("DELETE FROM rollup.metrics_daily")
             cur.executemany(
                 """

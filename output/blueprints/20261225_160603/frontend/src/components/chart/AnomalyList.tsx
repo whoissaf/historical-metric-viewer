@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
+import { useLanguage, useUi } from '../../hooks/useLanguage';
 import { formatNumber } from '../../lib/date';
-import { formatTemplate, UI } from '../../lib/glossary';
+import { formatTemplate } from '../../lib/glossary';
 import type { Anomaly } from '../../lib/types';
 import { Badge } from '../ui/Badge';
 
@@ -10,18 +11,19 @@ interface AnomalyListProps {
 }
 
 export function AnomalyList({ anomalies, unit }: AnomalyListProps) {
+  const ui = useUi();
+  const { language } = useLanguage();
+  const heading = formatTemplate(ui.anomalyHeading, { n: anomalies.length });
   return (
     <section
       className="hmv-anomalies"
       data-testid="anomaly-list"
-      aria-label={formatTemplate(UI.anomalyHeading, { n: anomalies.length })}
+      aria-label={heading}
     >
-      <h2 className="hmv-section-title">
-        {formatTemplate(UI.anomalyHeading, { n: anomalies.length })}
-      </h2>
+      <h2 className="hmv-section-title">{heading}</h2>
       {anomalies.length === 0 ? (
         <div className="hmv-empty" data-testid="anomaly-empty">
-          {UI.anomalyEmpty}
+          {ui.anomalyEmpty}
         </div>
       ) : (
         <ul className="hmv-anomaly-list">
@@ -34,12 +36,12 @@ export function AnomalyList({ anomalies, unit }: AnomalyListProps) {
               <AlertTriangle className="hmv-icon hmv-anomaly-item__icon" size={16} strokeWidth={2} aria-hidden="true" />
               <span className="hmv-mono hmv-anomaly-item__date">{anomaly.bucket_start}</span>
               <span className="hmv-mono hmv-anomaly-item__value">
-                {formatNumber(anomaly.value, unit)}
+                {formatNumber(anomaly.value, unit, language)}
               </span>
               <Badge variant="rule">{anomaly.rule}</Badge>
               <span className="hmv-mono hmv-anomaly-item__baseline">
-                {UI.anomalyBaseline} median {formatNumber(anomaly.baseline_median, unit)} · p95{' '}
-                {formatNumber(anomaly.baseline_p95, unit)}
+                {ui.anomalyBaseline} median {formatNumber(anomaly.baseline_median, unit, language)} · p95{' '}
+                {formatNumber(anomaly.baseline_p95, unit, language)}
               </span>
             </li>
           ))}

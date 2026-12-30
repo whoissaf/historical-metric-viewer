@@ -1,3 +1,5 @@
+import type { Language } from './glossary';
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Parse YYYY-MM-DD sebagai tanggal UTC agar tidak bergeser karena timezone lokal. */
@@ -34,32 +36,42 @@ export function inclusiveDays(start: string, end: string): number | null {
   return Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1;
 }
 
-const shortFormatter = new Intl.DateTimeFormat('id-ID', {
-  day: '2-digit',
-  month: 'short',
-  timeZone: 'UTC',
-});
-
-const longFormatter = new Intl.DateTimeFormat('id-ID', {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-export function formatDayShort(value: string): string {
-  const date = parseIsoDate(value);
-  return date ? shortFormatter.format(date) : value;
+/** Preset range inklusif: start = today - (days - 1), end = today (PRD 2.3). */
+export function presetRange(
+  days: number,
+  today: string = toIsoDate(new Date())
+): { startDate: string; endDate: string } {
+  return { startDate: addDays(today, -(days - 1)), endDate: today };
 }
 
-export function formatDayLong(value: string): string {
+export function formatDayShort(value: string, language: Language = 'id'): string {
   const date = parseIsoDate(value);
-  return date ? longFormatter.format(date) : value;
+  const formatter = new Intl.DateTimeFormat(language === 'id' ? 'id-ID' : 'en-US', {
+    day: '2-digit',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+  return date ? formatter.format(date) : value;
 }
 
-export function formatNumber(value: number | null | undefined, unit = ''): string {
+export function formatDayLong(value: string, language: Language = 'id'): string {
+  const date = parseIsoDate(value);
+  const formatter = new Intl.DateTimeFormat(language === 'id' ? 'id-ID' : 'en-US', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return date ? formatter.format(date) : value;
+}
+
+export function formatNumber(
+  value: number | null | undefined,
+  unit = '',
+  language: Language = 'id'
+): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—';
-  const formatted = new Intl.NumberFormat('id-ID', {
+  const formatted = new Intl.NumberFormat(language === 'id' ? 'id-ID' : 'en-US', {
     minimumFractionDigits: value % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(value);

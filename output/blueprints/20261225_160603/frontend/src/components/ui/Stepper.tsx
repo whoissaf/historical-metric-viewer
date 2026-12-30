@@ -1,5 +1,5 @@
 import { Check, Lock } from 'lucide-react';
-import { UI } from '../../lib/glossary';
+import { useUi } from '../../hooks/useLanguage';
 import type { WizardStep } from '../../lib/types';
 
 interface StepperProps {
@@ -7,12 +7,6 @@ interface StepperProps {
   unlockedThrough: WizardStep;
   onNavigate: (step: WizardStep) => void;
 }
-
-const STEPS: Array<{ step: WizardStep; label: string }> = [
-  { step: 1, label: UI.stepInput },
-  { step: 2, label: UI.stepAnalyze },
-  { step: 3, label: UI.stepVisual },
-];
 
 type NodeState = 'locked' | 'active' | 'done' | 'unlocked';
 
@@ -24,16 +18,22 @@ function getNodeState(step: WizardStep, activeStep: WizardStep, unlockedThrough:
 }
 
 export function Stepper({ activeStep, unlockedThrough, onNavigate }: StepperProps) {
+  const ui = useUi();
+  const steps: Array<{ step: WizardStep; label: string }> = [
+    { step: 1, label: ui.stepInput },
+    { step: 2, label: ui.stepAnalyze },
+    { step: 3, label: ui.stepVisual },
+  ];
   return (
-    <nav className="hmv-stepper" data-testid="stepper" aria-label={UI.appName}>
+    <nav className="hmv-stepper" data-testid="stepper" aria-label={ui.appName}>
       <ol className="hmv-stepper__list">
-        {STEPS.map(({ step, label }, index) => {
+        {steps.map(({ step, label }, index) => {
           const state = getNodeState(step, activeStep, unlockedThrough);
           const statusText =
             state === 'locked'
-              ? UI.stepLocked
+              ? ui.stepLocked
               : state === 'done'
-                ? UI.stepCompleted
+                ? ui.stepCompleted
                 : '';
           const ariaLabel = statusText ? `${step} ${label}, ${statusText}` : `${step} ${label}`;
           const circle = (
@@ -80,7 +80,7 @@ export function Stepper({ activeStep, unlockedThrough, onNavigate }: StepperProp
                   <span className="hmv-stepper__label">{label}</span>
                 </button>
               )}
-              {index < STEPS.length - 1 && (
+              {index < steps.length - 1 && (
                 <div className="hmv-stepper__connector" aria-hidden="true" />
               )}
             </li>

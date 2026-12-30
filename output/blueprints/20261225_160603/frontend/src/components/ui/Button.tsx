@@ -5,6 +5,7 @@ type Variant = 'primary' | 'secondary' | 'ghost';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
+  size?: 'sm' | 'md';
   loading?: boolean;
   icon?: ReactNode;
   testId?: string;
@@ -13,6 +14,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function Button({
   variant = 'primary',
+  size = 'md',
   loading = false,
   icon,
   testId,
@@ -28,7 +30,7 @@ export function Button({
     <button
       type={type}
       data-testid={testId}
-      className={`hmv-btn hmv-btn--${variant} ${className}`.trim()}
+      className={`hmv-btn hmv-btn--${variant} hmv-btn--${size} ${className}`.trim()}
       aria-disabled={isDisabled ? 'true' : undefined}
       aria-busy={loading ? 'true' : undefined}
       onClick={(event: MouseEvent<HTMLButtonElement>) => {

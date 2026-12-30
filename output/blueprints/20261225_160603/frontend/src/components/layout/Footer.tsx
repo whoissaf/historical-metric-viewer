@@ -1,25 +1,29 @@
-import { UI } from '../../lib/glossary';
+import { useUi } from '../../hooks/useLanguage';
+import type { UiStrings } from '../../lib/glossary';
 
-const TERMS = [
-  ['MetricRollup', 'Agregat per bucket (day) untuk 1 metrik.'],
-  ['Bucket', 'Satu titik waktu (1 hari di v1).'],
-  ['Granularity', 'day di v1; hour ditunda.'],
-  ['Freshness', 'now - max(bucket_start).'],
-  ['Baseline', 'Median dan p95 dari seluruh bucket dalam TimeRange.'],
-  ['Anomaly', 'Bucket di luar Baseline ± 2×stddev atau > p95 (rule-based).'],
-  ['TimeRange', 'Rentang 90–365 hari di v1.'],
-  ['Dataset Sampel', 'Data seed untuk demo, bukan data produksi.'],
-] as const;
+function termsFor(ui: UiStrings): Array<[string, string]> {
+  return [
+    [ui.glossaryTitle, ui.termMetricRollup],
+    [ui.glossaryBucket, ui.termBucket],
+    [ui.glossaryGranularity, ui.termGranularity],
+    [ui.glossaryFreshness, ui.termFreshness],
+    [ui.glossaryBaseline, ui.termBaseline],
+    [ui.glossaryAnomaly, ui.termAnomaly],
+    [ui.glossaryTimeRange, ui.termTimeRange],
+    [ui.glossaryDataset, ui.termDataset],
+  ];
+}
 
 export function Footer() {
+  const ui = useUi();
   return (
     <footer className="hmv-footer">
       <div className="hmv-container hmv-footer__inner">
-        <p className="hmv-footer__source">{UI.footerSource}</p>
+        <p className="hmv-footer__source">{ui.footerSource}</p>
         <details className="hmv-footer__glossary">
-          <summary>Glosarium</summary>
+          <summary>{ui.footerGlossary}</summary>
           <dl className="hmv-footer__terms">
-            {TERMS.map(([term, definition]) => (
+            {termsFor(ui).map(([term, definition]) => (
               <div key={term}>
                 <dt>{term}</dt>
                 <dd>{definition}</dd>

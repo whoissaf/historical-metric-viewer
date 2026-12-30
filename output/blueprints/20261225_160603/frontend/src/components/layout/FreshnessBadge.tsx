@@ -1,7 +1,8 @@
 import { Activity } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { Tooltip } from '../ui/Tooltip';
-import { formatTemplate, UI } from '../../lib/glossary';
+import { useUi } from '../../hooks/useLanguage';
+import { formatTemplate, type UiStrings } from '../../lib/glossary';
 import type { FreshnessLevel } from '../../lib/types';
 
 interface FreshnessBadgeProps {
@@ -10,41 +11,42 @@ interface FreshnessBadgeProps {
   lastBucket: string | null;
 }
 
-function labelFor(level: FreshnessLevel, days: number | null): string {
-  if (days === null) return UI.freshnessUnavailable;
+function labelFor(level: FreshnessLevel, days: number | null, ui: UiStrings): string {
+  if (days === null) return ui.freshnessUnavailable;
   switch (level) {
     case 'ok':
-      return days === 0 ? UI.freshnessToday : formatTemplate(UI.freshnessOk, { n: days });
+      return days === 0 ? ui.freshnessToday : formatTemplate(ui.freshnessOk, { n: days });
     case 'warn':
-      return formatTemplate(UI.freshnessWarn, { n: days });
+      return formatTemplate(ui.freshnessWarn, { n: days });
     case 'block':
-      return formatTemplate(UI.freshnessBlock, { n: days });
+      return formatTemplate(ui.freshnessBlock, { n: days });
     case 'unavailable':
-      return UI.freshnessUnavailable;
+      return ui.freshnessUnavailable;
   }
 }
 
-function tooltipFor(level: FreshnessLevel, lastBucket: string | null): string {
-  if (level === 'unavailable' || !lastBucket) return UI.freshnessTooltipUnavailable;
+function tooltipFor(level: FreshnessLevel, lastBucket: string | null, ui: UiStrings): string {
+  if (level === 'unavailable' || !lastBucket) return ui.freshnessTooltipUnavailable;
   const template =
     level === 'ok'
-      ? UI.freshnessTooltipOk
+      ? ui.freshnessTooltipOk
       : level === 'warn'
-        ? UI.freshnessTooltipWarn
-        : UI.freshnessTooltipBlock;
+        ? ui.freshnessTooltipWarn
+        : ui.freshnessTooltipBlock;
   return formatTemplate(template, { date: lastBucket });
 }
 
 export function FreshnessBadge({ level, days, lastBucket }: FreshnessBadgeProps) {
+  const ui = useUi();
   return (
-    <Tooltip content={tooltipFor(level, lastBucket)} align="end" focusable={false}>
+    <Tooltip content={tooltipFor(level, lastBucket, ui)} align="end" focusable={false}>
       <Badge
         variant={`freshness-${level}`}
         state={level}
         testId="freshness-badge"
         icon={<Activity size={14} strokeWidth={2} />}
       >
-        {labelFor(level, days)}
+        {labelFor(level, days, ui)}
       </Badge>
     </Tooltip>
   );

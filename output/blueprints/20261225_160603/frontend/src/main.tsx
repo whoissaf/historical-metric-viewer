@@ -9,10 +9,16 @@ import '@fontsource/jetbrains-mono/latin-500.css';
 import '@fontsource/jetbrains-mono/latin-600.css';
 import './lib/tokens.css';
 import './app/styles.css';
+import { LanguageProvider } from './hooks/useLanguage';
+import { ThemeProvider } from './hooks/useTheme';
 import { Page } from './app/page';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Page />
+    <LanguageProvider>
+      <ThemeProvider>
+        <Page />
+      </ThemeProvider>
+    </LanguageProvider>
   </StrictMode>
 );

@@ -3,7 +3,7 @@ import { Button } from '../ui/Button';
 import { ProgressBar } from '../ui/ProgressBar';
 import { ProgressChecklist } from '../ui/ProgressChecklist';
 import { Alert } from '../ui/Alert';
-import { UI } from '../../lib/glossary';
+import { useUi } from '../../hooks/useLanguage';
 import type { ChecklistState } from '../../hooks/useAnalyze';
 import type { AnalyzeError } from '../../lib/types';
 
@@ -15,11 +15,12 @@ interface StepAnalyzeProps {
 }
 
 export function StepAnalyze({ checklist, error, onRetry, onBack }: StepAnalyzeProps) {
+  const ui = useUi();
   return (
     <section className="hmv-step" data-testid="step-2-content" aria-labelledby="step-analyze-title">
       <div className="hmv-card hmv-analyze-card">
         <h1 className="hmv-display" id="step-analyze-title">
-          {error ? UI.stepAnalyze : UI.analyzeTitle}
+          {error ? ui.stepAnalyze : ui.analyzeTitle}
         </h1>
         <ProgressChecklist state={checklist} />
         {error ? (
@@ -35,10 +36,10 @@ export function StepAnalyze({ checklist, error, onRetry, onBack }: StepAnalyzePr
                   icon={<RefreshCw size={16} strokeWidth={2} />}
                   onClick={onRetry}
                 >
-                  {UI.retry}
+                  {ui.retry}
                 </Button>
                 <Button variant="secondary" testId="step-2-back" onClick={onBack}>
-                  {UI.backToInput}
+                  {ui.backToInput}
                 </Button>
               </div>
             }

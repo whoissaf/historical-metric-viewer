@@ -24,8 +24,9 @@ test.describe('Stage 8 — Accessibility', () => {
     // Tunggu metrics siap agar metric-select termasuk dalam urutan tab.
     await expect(page.getByTestId('metric-select')).not.toBeDisabled();
     await page.keyboard.press('Tab');
-    // Tab sampai tombol Analyze terfokus; beberapa input butuh lebih dari satu Tab.
-    for (let i = 0; i < 10; i++) {
+    // Tab sampai tombol Analyze terfokus; header toggle (ID/EN, tema) + form
+    // membutuhkan lebih banyak Tab dibanding v1.0 MVP.
+    for (let i = 0; i < 24; i++) {
       const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
       if (focused === 'analyze-button') break;
       await page.keyboard.press('Tab');

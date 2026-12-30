@@ -10,6 +10,10 @@ html {
   color-scheme: light;
 }
 
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   background: var(--color-bg);
@@ -1182,4 +1186,276 @@ legend.hmv-field__label {
 
 .hmv-footer__terms dd {
   color: var(--color-text-muted);
+}
+
+/* ---- Header toggles (i18n + dark mode) ---- */
+.hmv-toggle-group,
+.hmv-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-alt);
+}
+
+.hmv-toggle-group__option,
+.hmv-segmented__option {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.hmv-toggle-group__option.is-selected,
+.hmv-segmented__option.is-selected {
+  background: var(--color-surface);
+  color: var(--color-primary-on-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+.hmv-theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-alt);
+  font-size: var(--text-base);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.hmv-theme-toggle:hover {
+  border-color: var(--color-primary);
+}
+
+/* ---- Step 1: metadata, presets, granularity, advanced ---- */
+.hmv-metric-metadata {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-alt);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+
+.hmv-metric-metadata__description {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.hmv-metric-metadata__facts {
+  display: flex;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  color: var(--color-text-muted);
+}
+
+.hmv-metric-metadata__owner {
+  border-radius: var(--radius-sm);
+  cursor: help;
+}
+
+.hmv-preset-buttons {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.hmv-btn--sm {
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-xs);
+}
+
+.hmv-segmented {
+  align-self: flex-start;
+}
+
+.hmv-advanced {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+
+.hmv-advanced__summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-primary-on-soft);
+}
+
+.hmv-advanced__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.hmv-advanced__inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.hmv-input-control {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* ---- Step 3: compare, annotations, brush/zoom ---- */
+.hmv-chart__canvas {
+  height: var(--chart-height-with-brush);
+}
+
+@media (min-width: 1280px) {
+  .hmv-chart__canvas {
+    height: var(--chart-height-with-brush-xl);
+  }
+}
+
+.hmv-chart__zoom-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-2);
+}
+
+.hmv-compare-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.hmv-compare-panel .hmv-btn {
+  align-self: flex-start;
+}
+
+.hmv-compare-delta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-alt);
+}
+
+.hmv-compare-delta__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  cursor: pointer;
+}
+
+.hmv-compare-delta__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.hmv-compare-delta__list dt {
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  color: var(--color-text-muted);
+}
+
+.hmv-compare-delta__list dd {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.hmv-annotations {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.hmv-annotations__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.hmv-annotations__header .hmv-section-title {
+  margin: 0;
+}
+
+.hmv-annotation-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+  gap: var(--space-3);
+  align-items: end;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-alt);
+}
+
+@media (max-width: 639px) {
+  .hmv-annotation-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.hmv-annotation-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.hmv-annotation-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.hmv-annotation-item + .hmv-annotation-item {
+  border-top: 1px solid var(--color-border);
+}
+
+.hmv-annotation-item__date {
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+
+.hmv-annotation-item__note {
+  flex: 1;
+  color: var(--color-text-muted);
+  cursor: help;
 }

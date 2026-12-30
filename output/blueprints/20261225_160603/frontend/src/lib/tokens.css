@@ -90,6 +90,46 @@
   --container-max-md: 720px;
   --chart-height: 320px;
   --chart-height-xl: 420px;
+  --chart-height-with-brush: 360px;
+  --chart-height-with-brush-xl: 460px;
+  --color-previous-line: #64748b;
+}
+
+/* Dark mode (PRD 2.2): kontras WCAG AA >=4.5:1 teks, >=3:1 UI */
+:root[data-theme='dark'] {
+  --color-bg: #0f172a;
+  --color-surface: #1e293b;
+  --color-surface-alt: #0f172a;
+  --color-border: #334155;
+  --color-border-strong: #475569;
+
+  --color-text: #f8fafc;
+  --color-text-muted: #cbd5e1;
+  --color-text-faint: #94a3b8;
+
+  --color-primary: #60a5fa;
+  --color-primary-hover: #93c5fd;
+  --color-primary-soft: #1e3a8a;
+  --color-primary-on-soft: #dbeafe;
+
+  --color-success: #4ade80;
+  --color-success-soft: #14532d;
+  --color-success-on-soft: #dcfce7;
+
+  --color-warning: #fbbf24;
+  --color-warning-soft: #78350f;
+  --color-warning-on-soft: #fef3c7;
+
+  --color-danger: #f87171;
+  --color-danger-soft: #7f1d1d;
+  --color-danger-on-soft: #fee2e2;
+  --color-anomaly: #f87171;
+  --color-previous-line: #94a3b8;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 4px 6px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 10px 15px rgb(0 0 0 / 0.45);
+  --shadow-focus: 0 0 0 3px rgb(96 165 250 / 0.45);
 }
 
 @keyframes fade-in {

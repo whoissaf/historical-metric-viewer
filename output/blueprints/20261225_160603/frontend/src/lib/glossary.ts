@@ -1,8 +1,13 @@
 /**
- * Satu sumber istilah & string UI (PRD Frontend Bab 13, spec.txt Fase 1b).
- * Setiap string yang tampil ke pengguna diambil dari berkas ini.
+ * Satu sumber istilah & string UI (PRD Frontend Bab 13, spec.txt Fase 1b,
+ * PRD v1.0 Complete 2.1 i18n English).
+ *
+ * Semua string yang tampil ke pengguna diambil dari berkas ini dalam dua locale.
+ * `data-testid` tidak berubah dengan bahasa.
  */
-export const UI = {
+export type Language = 'id' | 'en';
+
+const UI_ID = {
   appName: 'Historical Metric Viewer',
   datasetBadge: 'Dataset Sampel',
   datasetTooltip: 'Data seed untuk demo, bukan data produksi.',
@@ -22,17 +27,47 @@ export const UI = {
   stepLocked: 'Terkunci',
   stepCompleted: 'Selesai',
   footerSource: 'Sumber: MetricRollup · Dataset Sampel · Anomaly rule-based',
+  footerGlossary: 'Glosarium',
+  glossaryTitle: 'MetricRollup',
+  glossaryBucket: 'Bucket',
+  glossaryGranularity: 'Granularity',
+  glossaryFreshness: 'Freshness',
+  glossaryBaseline: 'Baseline',
+  glossaryAnomaly: 'Anomaly',
+  glossaryTimeRange: 'TimeRange',
+  glossaryDataset: 'Dataset Sampel',
+  termMetricRollup: 'Agregat per bucket untuk 1 metrik.',
+  termBucket: 'Satu titik waktu (1 hari / 1 minggu).',
+  termGranularity: 'day atau week.',
+  termFreshness: 'now - max(bucket_start).',
+  termBaseline: 'Median, p95, stddev dari bucket dalam TimeRange.',
+  termAnomaly: 'Bucket di luar Baseline: > p95 atau > 2×stddev (rule-based).',
+  termTimeRange: 'Rentang 90–365 hari.',
+  termDataset: 'Data seed untuk demo, bukan data produksi.',
 
   inputTitle: 'Pilih metrik dan rentang waktu',
   metricLabel: 'Metric',
   metricPlaceholder: 'Pilih Metric',
   metricHelperDefault: 'Pilih satu Metric dari allowlist.',
+  metricOwnerTooltip: 'Metric owner: {owner}',
+  metricUnitLabel: 'Unit',
+  metricOwnerLabel: 'Owner',
+  metricDescriptionLabel: 'Description',
   timeRangeLabel: 'Time range',
   timeRangeStartLabel: 'Tanggal mulai',
   timeRangeEndLabel: 'Tanggal akhir',
   timeRangeHelper: 'Min 90 hari · Max 365 hari',
+  presetLabel: 'Preset',
+  preset90: '90d',
+  preset180: '180d',
+  preset365: '365d',
   granularityLabel: 'Granularity',
-  granularityValue: 'Day (fixed di v1)',
+  granularityDay: 'Day',
+  granularityWeek: 'Week',
+  advancedToggle: 'Advanced',
+  p95ThresholdLabel: 'p95 threshold',
+  stddevMultiplierLabel: 'stddev multiplier',
+  advancedHelper: 'Kosongkan untuk aturan standar.',
   analyzeCta: 'Analyze',
   previewTitle: 'Pratinjau input',
   durationLabel: 'Durasi',
@@ -53,9 +88,11 @@ export const UI = {
   errorInvalidRange: 'Rentang tidak valid. Min 90, max 365 hari.',
   errorNoData: 'Tidak ada data di rentang ini.',
   errorFreshnessBlock: 'Data terlalu lama (>30 hari). Analisis diblokir.',
+  errorNotFound: 'Data yang diminta tidak ditemukan.',
   errorServer: 'Terjadi kesalahan server.',
   errorTimeout: 'Analisis timeout. Coba lagi.',
   errorNetwork: 'Tidak dapat terhubung ke server.',
+  errorUnknown: 'Respons tidak dikenal. Coba lagi.',
   errorGeneric: 'Analisis gagal. Coba lagi.',
   retry: 'Coba lagi',
   backToInput: 'Kembali ke Input',
@@ -72,6 +109,8 @@ export const UI = {
   chartTooltipRule: 'rule',
   chartTooltipSample: 'sample_count',
   chartFocusHelp: 'Fokus pada marker Anomaly atau gap untuk membaca detail bucket.',
+  chartBrushLabel: 'Zoom selector',
+  resetZoom: 'Reset zoom',
   anomalySingular: 'Anomaly',
   anomalyHeading: 'Anomaly ({n})',
   anomalyEmpty: 'Tidak ada Anomaly pada rentang ini.',
@@ -82,13 +121,184 @@ export const UI = {
   toastUrlCopied: 'URL disalin ke clipboard',
   toastReset: 'Analisis direset',
   toastCopyFailed: 'Gagal menyalin URL.',
+  exportCsv: 'Export CSV',
+  compareButton: 'Compare with previous period',
+  compareHeading: 'Compare period',
+  comparePreviousLabel: 'Previous period',
+  showPreviousToggle: 'Show previous period',
+  deltaMedian: 'Median',
+  deltaP95: 'p95',
+  deltaAnomalies: 'Anomalies',
+  annotationHeading: 'Annotations',
+  annotationToggle: '+ Add annotation',
+  annotationDateLabel: 'Date',
+  annotationNoteLabel: 'Note',
+  annotationSubmit: 'Add annotation',
+  annotationDelete: 'Delete',
+  annotationEmpty: 'Belum ada annotation pada rentang ini.',
+  annotationTooltip: '{date} — {note}',
+  annotationSaved: 'Annotation tersimpan',
+  annotationDeleted: 'Annotation dihapus',
+  languageToggle: 'Bahasa',
+  themeToggle: 'Tema',
+  themeLight: 'Light theme',
+  themeDark: 'Dark theme',
 } as const;
+
+const UI_EN: Record<keyof typeof UI_ID, string> = {
+  appName: 'Historical Metric Viewer',
+  datasetBadge: 'Sample Dataset',
+  datasetTooltip: 'Seed data for demo, not system telemetry.',
+  freshnessTooltipOk: 'Last bucket: {date}',
+  freshnessTooltipWarn: 'Data may be stale. Last bucket: {date}',
+  freshnessTooltipBlock: 'Data is too old. Analysis blocked. Last bucket: {date}',
+  freshnessTooltipUnavailable: 'Freshness unavailable.',
+  freshnessToday: 'Fresh · today',
+  freshnessOk: 'Fresh · {n} days ago',
+  freshnessWarn: 'Stale · {n} days ago',
+  freshnessBlock: 'Blocked · {n} days ago',
+  freshnessUnavailable: 'Freshness unavailable',
+
+  stepInput: 'Input',
+  stepAnalyze: 'Analyze',
+  stepVisual: 'Visual',
+  stepLocked: 'Locked',
+  stepCompleted: 'Completed',
+  footerSource: 'Source: MetricRollup · Sample Dataset · Anomaly rule-based',
+  footerGlossary: 'Glossary',
+  glossaryTitle: 'MetricRollup',
+  glossaryBucket: 'Bucket',
+  glossaryGranularity: 'Granularity',
+  glossaryFreshness: 'Freshness',
+  glossaryBaseline: 'Baseline',
+  glossaryAnomaly: 'Anomaly',
+  glossaryTimeRange: 'TimeRange',
+  glossaryDataset: 'Sample Dataset',
+  termMetricRollup: 'Aggregate per bucket for 1 metric.',
+  termBucket: 'One point in time (1 day / 1 week).',
+  termGranularity: 'day or week.',
+  termFreshness: 'now - max(bucket_start).',
+  termBaseline: 'Median, p95, stddev of buckets in TimeRange.',
+  termAnomaly: 'Bucket outside Baseline: > p95 or > 2x stddev (rule-based).',
+  termTimeRange: 'Range of 90–365 days.',
+  termDataset: 'Seed data for demo, not system telemetry.',
+
+  inputTitle: 'Choose a metric and time range',
+  metricLabel: 'Metric',
+  metricPlaceholder: 'Choose Metric',
+  metricHelperDefault: 'Choose one Metric from the allowlist.',
+  metricOwnerTooltip: 'Metric owner: {owner}',
+  metricUnitLabel: 'Unit',
+  metricOwnerLabel: 'Owner',
+  metricDescriptionLabel: 'Description',
+  timeRangeLabel: 'Time range',
+  timeRangeStartLabel: 'Start date',
+  timeRangeEndLabel: 'End date',
+  timeRangeHelper: 'Min 90 days · Max 365 days',
+  presetLabel: 'Preset',
+  preset90: '90d',
+  preset180: '180d',
+  preset365: '365d',
+  granularityLabel: 'Granularity',
+  granularityDay: 'Day',
+  granularityWeek: 'Week',
+  advancedToggle: 'Advanced',
+  p95ThresholdLabel: 'p95 threshold',
+  stddevMultiplierLabel: 'stddev multiplier',
+  advancedHelper: 'Leave blank for default rules.',
+  analyzeCta: 'Analyze',
+  previewTitle: 'Input preview',
+  durationLabel: 'Duration',
+  emptyValue: '—',
+  rangeMinError: 'Min 90 days',
+  rangeMaxError: 'Max 365 days',
+  rangeOrderError: 'Invalid range: start date cannot be after end date',
+  rangeIncompleteError: 'Choose a start date and an end date.',
+  metricsEmpty: 'No metrics in the allowlist yet.',
+  metricsFailed: 'Failed to load metrics. Try again.',
+  freshnessBlockBanner: 'Latest data >30 days old. Analysis blocked.',
+
+  analyzeTitle: 'Analyzing…',
+  checklistValidation: 'Validate input',
+  checklistRollup: 'Query MetricRollup',
+  checklistBaseline: 'Compute Baseline & Anomaly',
+  errorInvalidMetric: 'Unknown metric.',
+  errorInvalidRange: 'Invalid range. Min 90, max 365 days.',
+  errorNoData: 'No data in this range.',
+  errorFreshnessBlock: 'Data is too old (>30 days). Analysis blocked.',
+  errorNotFound: 'Requested data not found.',
+  errorServer: 'Server error occurred.',
+  errorTimeout: 'Analysis timed out. Try again.',
+  errorNetwork: 'Cannot connect to the server.',
+  errorUnknown: 'Unrecognized response. Try again.',
+  errorGeneric: 'Analysis failed. Try again.',
+  retry: 'Try again',
+  backToInput: 'Back to Input',
+
+  summaryBuckets: '{n} buckets',
+  summaryBaseline: 'Baseline median {median} · p95 {p95} · {n} Anomaly',
+  resultSourceTooltip: 'Source: rollup.metrics_daily · Audit: demo.query_log #{id} / demo.anomaly_result',
+  chartSummary: 'Chart {metric} from {start} to {end}. Baseline median {median}, Baseline p95 {p95}. {n} Anomaly.',
+  chartNoData: 'no data',
+  chartTooltipDate: '{date}',
+  chartTooltipValue: 'avg_value',
+  chartTooltipBaselineMedian: 'baseline_median',
+  chartTooltipBaselineP95: 'baseline_p95',
+  chartTooltipRule: 'rule',
+  chartTooltipSample: 'sample_count',
+  chartFocusHelp: 'Focus an Anomaly marker or gap to read bucket details.',
+  chartBrushLabel: 'Zoom selector',
+  resetZoom: 'Reset zoom',
+  anomalySingular: 'Anomaly',
+  anomalyHeading: 'Anomaly ({n})',
+  anomalyEmpty: 'No Anomaly in this range.',
+  anomalyBaseline: 'baseline',
+  narrationHeading: 'Narration',
+  copyUrl: 'Copy URL',
+  newAnalysis: 'New analysis',
+  toastUrlCopied: 'URL copied to clipboard',
+  toastReset: 'Analysis reset',
+  toastCopyFailed: 'Failed to copy URL.',
+  exportCsv: 'Export CSV',
+  compareButton: 'Compare with previous period',
+  compareHeading: 'Compare period',
+  comparePreviousLabel: 'Previous period',
+  showPreviousToggle: 'Show previous period',
+  deltaMedian: 'Median',
+  deltaP95: 'p95',
+  deltaAnomalies: 'Anomalies',
+  annotationHeading: 'Annotations',
+  annotationToggle: '+ Add annotation',
+  annotationDateLabel: 'Date',
+  annotationNoteLabel: 'Note',
+  annotationSubmit: 'Add annotation',
+  annotationDelete: 'Delete',
+  annotationEmpty: 'No annotations in this range.',
+  annotationTooltip: '{date} — {note}',
+  annotationSaved: 'Annotation saved',
+  annotationDeleted: 'Annotation deleted',
+  languageToggle: 'Language',
+  themeToggle: 'Theme',
+  themeLight: 'Light theme',
+  themeDark: 'Dark theme',
+};
+
+export type UiStrings = Record<keyof typeof UI_ID, string>;
+
+/** UI aktif: dipakai oleh komponen yang dirender di luar LanguageProvider (unit test lama). */
+export const UI: UiStrings = UI_ID;
+
+export function stringsFor(language: Language): UiStrings {
+  return language === 'en' ? UI_EN : UI_ID;
+}
 
 export const GLOSSARY = {
   datasetLabel: 'sample_dataset',
   rules: {
     p95Exceeded: 'p95_exceeded',
     stddev2x: 'stddev_2x',
+    customP95: 'custom_p95',
+    customStddev: 'custom_stddev',
   },
   ranges: {
     minDays: 90,
@@ -98,11 +308,11 @@ export const GLOSSARY = {
     warningDays: 7,
     blockDays: 30,
   },
-  /** Satuan ditampilkan hanya bila diketahui dari deskripsi allowlist. */
+  /** Fallback satuan bila API belum menyediakan metadata unit. */
   metricUnits: {
     cpu_usage: '%',
     mem_usage: '%',
-    disk_io: 'ops/s',
+    disk_io: 'MB/s',
   } as Record<string, string>,
 } as const;
 
@@ -121,8 +331,20 @@ export const FORBIDDEN_TERMS = [
   'typical',
 ] as const;
 
-export function formatTemplate(template: string, values: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_, key: string) =>
-    key in values ? String(values[key]) : `{${key}}`
-  );
+export function formatTemplate(
+  template: string,
+  values: Record<string, string | number>,
+  locale: Language = 'en'
+): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) => {
+    if (!(key in values)) return `{${key}}`;
+    const value = values[key];
+    if (typeof value === 'number') {
+      if (!Number.isFinite(value)) return String(value);
+      return new Intl.NumberFormat(locale === 'id' ? 'id-ID' : 'en-US', {
+        maximumFractionDigits: 2,
+      }).format(value);
+    }
+    return value;
+  });
 }

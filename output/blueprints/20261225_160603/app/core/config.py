@@ -11,6 +11,7 @@ class Settings(BaseSettings):
 
     # --- Database (PostgreSQL) ---
     DATABASE_URL: str = "postgresql://metricview_app:metricview_app_secret@127.0.0.1:5432/metricview?host=/tmp/opencode"
+    DATABASE_ADMIN_URL: str = "postgresql://postgres:postgres@127.0.0.1:5432/metricview"  # DDL migrasi & seed test hanya
     READ_REPLICA_URL: str | None = None  # rollup.* dibaca via DATABASE_URL (read-only role dipakai untuk verifikasi)
     STATEMENT_TIMEOUT_MS: int = 10000   # timeout POST /analyze = 10 detik (Spec Bab 3)
     ROW_LIMIT: int = 5000

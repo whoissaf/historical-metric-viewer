@@ -7,7 +7,12 @@ export const SEED = {
   anomalies: { cpu_usage: 3, mem_usage: 2, disk_io: 0 },
 } as const;
 
-export async function resetSeed(baseURL?: string): Promise<void> {
+export interface SeedOptions {
+  range?: { start: string; end: string };
+  freshnessDays?: number;
+}
+
+export async function resetSeed(baseURL?: string, options?: SeedOptions): Promise<void> {
   // Endpoint __test__/seed hanya ada di backend (port 8000), bukan frontend (3000).
   // Gunakan SEED_BASE_URL (default 8000) agar seed selalu ke backend,
   // terlepas dari baseURL yang diteruskan caller.
@@ -16,8 +21,8 @@ export async function resetSeed(baseURL?: string): Promise<void> {
   await api.post('/api/v1/__test__/seed', {
     data: {
       metrics: SEED.metrics,
-      range: SEED.range,
-      freshness_days: SEED.freshness,
+      range: options?.range ?? SEED.range,
+      freshness_days: options?.freshnessDays ?? SEED.freshness,
       anomalies: SEED.anomalies,
     },
     timeout: 30_000,

@@ -6,16 +6,19 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.db import get_connection
-from app.routers import metrics
+from app.core.schema import ensure_schema, verify_readonly_role
+from app.routers import annotations, metrics
 from app.core.test_state import is_test_mode
 from app.services.metric_service import _AppError
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Verifikasi koneksi DB saat startup
+    # Migrasi schema demo.* idempoten + verifikasi koneksi & batas read-only saat startup
+    ensure_schema()
     with get_connection() as conn:
         conn.cursor().execute("SELECT 1")
+        verify_readonly_role(conn)
     yield
 
 
@@ -31,11 +34,12 @@ app = FastAPI(
 async def app_error_handler(request: Request, exc: _AppError):
     return JSONResponse(
         status_code=exc.status_code,
-        content={"code": exc.code, "message": exc.message},
+        content={"detail": {"code": exc.code, "message": exc.message}},
     )
 
 
 app.include_router(metrics.router)
+app.include_router(annotations.router)
 if is_test_mode():
     from app.routers import test_seed
     app.include_router(test_seed.router)

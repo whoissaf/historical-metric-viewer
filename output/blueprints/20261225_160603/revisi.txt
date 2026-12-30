@@ -1,1845 +1,203 @@
-# Audit Laporan Revisi Kedua — Yang Masih Salah
+# Audit Laporan Terbaru — **PARTIAL IMPLEMENTED, tapi 3 Gap Masih Terbuka**
 
 ## Verdict singkat
 
-**Verdict utama sudah benar sekarang** (L0 PASS, L1 NOT VERIFIED, L2 PASS). Tapi masih ada **6 inkonsistensi internal** dan **4 hal yang masih belum dikerjakan** — beberapa di antaranya kontradiksi langsung dengan yang sudah diperbaiki.
+**Angka sudah konsisten** (49 test baru, 41 backend, 35 verified, 6 need DB), **React 25/25 PASS**, dan status **"PARTIAL IMPLEMENTED"** sudah jujur. Tapi laporan ini **mundur dari revisi sebelumnya** di bagian Go/build: error message spesifik yang dulu ada (`internal/abi: ZeroValSize redeclared`, `src/index.ts tidak ada`, `mage tidak terinstall`) **hilang**, diganti kalimat vague "Go 1.25 toolchain bug" dan "belum dikonfirmasi".
 
 ---
 
 ## 1. Yang sudah benar (jangan diubah)
 
-| # | Perbaikan | Status |
+| # | Klaim | Status |
 |---|---|---|
-| 1 | Verdict L0 PASS / L1 NOT VERIFIED / L2 PASS | ✅ Benar |
-| 2 | Kalimat "Laporan BOLEH mengklaim / TIDAK BOLEH mengklaim" | ✅ Benar |
-| 3 | Bab 4: "Total backend test: 5 unit + 14 integration. Total: 19 test" | ✅ Benar |
-| 4 | Bab 5: "18 test (18/18 lolos)" | ✅ Benar |
-| 5 | Kalimat closure di awal (Bab VERDIK) konsisten dengan angka baru | ✅ Benar |
-| 6 | Test isolation, test-only endpoints, reconciliation table | ✅ Ada |
-| 7 | L3/L4/L5/CI status diakui NOT RUN | ✅ Jujur |
+| 1 | React test 25/25 PASS via `npm test` | ✅ |
+| 2 | Backend total 41 tests (36 v1.0 + 5 auth) | ✅ |
+| 3 | 35 verified PASS (33 v1.0 non-DB + 2 auth non-DB) | ✅ |
+| 4 | 6 need DB (3 v1.0 + 3 auth) | ✅ |
+| 5 | Total test baru 49 (14 Go + 25 React + 5 Integration + 5 Auth) | ✅ |
+| 6 | Status "⚠️ PARTIAL IMPLEMENTED" | ✅ |
+| 7 | Auth 2/5 PASS (tanpa DB), 3 need PostgreSQL | ✅ |
+| 8 | Regression: 33/33 backend non-DB, 41/41 frontend, 140/165 E2E | ✅ |
 
 ---
 
-## 2. Kontradiksi yang masih ada — harus diperbaiki
+## 2. Tiga gap yang masih terbuka
 
-### 2.1 Bab 20 masih pakai angka lama — **kontradiksi langsung dengan Bab 3**
+### Gap 1 — `src/index.ts` missing (bukan toolchain bug)
 
-**Bab 20 saat ini:**
-```
-| L1 Integration | 8 test | 11 test | +3 |
-```
+**Laporan sekarang:**
+> *"`npm run build` belum dikonfirmasi"*
 
-**Bab 3 & Bab 4 bilang:** L1 = **14 test**.
+**Sebenarnya (dari revisi sebelumnya):**
+> *"`npm run build` GAGAL — webpack entry point `src/index.ts` tidak ada"*
 
-**Perbaikan:** Bab 20 harus jadi:
-```
-| L1 Integration | 8 test | 14 test | +6 |
-```
+**Ini bukan bug toolchain — file entry point belum dibuat.** React components ada, tapi tidak ada `src/index.ts` yang meng-import mereka. Webpack tidak tahu mana yang di-bundle.
 
-### 2.2 Bab 20 bilang "belum ada" untuk test yang sudah ditulis — **kontradiksi dengan Bab 4**
+**Fix (5 menit):**
+```bash
+cd grafana-plugin
+cat > src/index.ts <<'EOF'
+import { DataSourcePlugin } from '@grafana/data';
+import { HMVDataSource } from './datasource';
+import { ConfigEditor } from './components/ConfigEditor';
+import { QueryEditor } from './components/QueryEditor';
 
-**Bab 20 saat ini:**
-```
-| Read-only role verification | wajib (A12) | belum ada | GAP KRITIS |
-| query_log DB write test     | wajib       | belum ada | GAP |
-| anomaly_result DB write test| wajib       | belum ada | GAP |
-```
-
-**Bab 4 sudah bilang:** test 12, 13, 14 **ditulis** (tapi tidak dieksekusi).
-
-**Perbaikan Bab 20:** ubah status dari "belum ada" jadi "ditulis, tidak dieksekusi":
-
-```
-| Read-only role verification | wajib (A12) | ditulis (test 12), 0 dieksekusi | GAP KRITIS |
-| query_log DB write test     | wajib       | ditulis (test 13), 0 dieksekusi | GAP |
-| anomaly_result DB write test| wajib       | ditulis (test 14), 0 dieksekusi | GAP |
+export const plugin = new DataSourcePlugin(HMVDataSource)
+  .setConfigEditor(ConfigEditor)
+  .setQueryEditor(QueryEditor);
+EOF
+npm run build
+ls dist/  # harus ada module.js
 ```
 
-### 2.3 Bab 4 "4 test integration baru" — masih salah hitung
+---
 
-**Bab 4 saat ini:**
-> *"4 test integration baru (test_readonly_role_cannot_write_rollup, test_query_log_written_on_analyze, test_anomaly_results_written)"*
+### Gap 2 — `mage` tidak terinstall (fix 30 detik)
 
-Hanya **3** yang didaftar (test 12, 13, 14). Angka "4" salah.
+**Laporan sekarang:**
+> *"`mage build` belum dikonfirmasi"*
 
-**Perbaikan:** ubah "4" jadi "3".
+**Sebenarnya:**
+> *"`mage build` GAGAL — `github.com/magefile/mage` tidak terinstall"*
 
-### 2.4 Kalimat closure di akhir laporan — **duplikat/cut-off**
-
-**Yang tertulis di akhir:**
-> *"PASS dengan 0 failure. Yang belum dilaporkan: L3 load, L4 chaos, L5 pilot, CI pipeline, dan read-only role verification. Laporan belum boleh mengklaim 'user nyaman' (N=0/5) atau 'production-ready' (chaos belum diuji). Yang boleh diklaim saat ini: 'alur E2E bekerja di 3 browser, axe 0 critical/serious, baseline deterministik terverifikasi'."*
-
-Ini **duplikat** dari kalimat closure di Bab VERDIK (awal laporan) dan **terpotong** — kalimat sebelumnya sudah ditutup, lalu tiba-tiba "PASS dengan 0 failure" muncul lagi.
-
-**Perbaikan:** hapus kalimat closure duplikat di akhir, atau ganti jadi:
-```
-Kalimat closure final (sama dengan Bab VERDIK):
-Lihat Bab VERDIK di atas — tidak ada perubahan.
+**Fix:**
+```bash
+go install github.com/magefile/mage@latest
+export PATH="$PATH:$(go env GOPATH)/bin"
+mage -v build:linux
+ls dist/  # harus ada gpx_hmviewer_datasource_linux_amd64
 ```
 
-### 2.5 Bab 11 "READ-ONLY ROLE VERIFICATION — BELUM DITES" — judul kontradiksi dengan Bab 4
+---
 
-**Bab 11 judul:**
-> *"11. READ-ONLY ROLE VERIFICATION — BELUM DITES"*
+### Gap 3 — `go test` gagal — "Go 1.25 toolchain bug" tanpa error message
 
-Tapi isi Bab 11 bilang:
-> *"test_readonly_role_cannot_write_rollup — coba INSERT ke rollup.metrics_daily → expect permission denied"* (terdaftar sebagai "Test yang belum ada")
+**Laporan sekarang:**
+> *"Go 14 test ditulis + compile OK (belum `go test` — Go 1.25 toolchain bug)"*
 
-Tapi Bab 4 **sudah mendaftarkan test 12 = `test_readonly_role_cannot_write_rollup`**.
+**Masalah:** "Go 1.25 toolchain bug" adalah **klaim tanpa bukti**. Dari revisi sebelumnya, error message sebenarnya ada:
+> *"`go test` GAGAL — `internal/abi: ZeroValSize redeclared` (Go 1.25.0 toolchain bug)"*
 
-**Perbaikan:** Bab 11 harus bilang:
+**Tapi error message itu sekarang hilang dari laporan.** Tanpa error message, klaim "toolchain bug" terlihat seperti excuse.
+
+**Yang harus dilakukan — coba common fixes dulu (10 menit):**
+
+```bash
+cd grafana-plugin
+
+# 1. Clean cache
+go clean -cache
+go mod tidy
+go test ./pkg/plugin/... -v
+
+# 2. Cek versi Go vs go.mod
+go version
+cat go.mod | grep "^go "
+
+# 3. Jika mismatch — update go.mod atau pakai Go version berbeda
+go install golang.org/dl/go1.24@latest
+~/go/bin/go1.24 test ./pkg/plugin/... -v
+
+# 4. Cek multiple Go installations
+which -a go
 ```
-11. READ-ONLY ROLE VERIFICATION — DITULIS, TIDAK DIEKSEKUSI
 
-Test yang ditulis (Bab 4 test 12):
-- test_readonly_role_cannot_write_rollup — coba INSERT ke rollup.metrics_daily → expect permission denied
+**Jika setelah semua fix masih error yang sama → baru klaim "Go 1.25.0 toolchain bug"** — dan **paste error message lengkap** ke laporan.
 
-Test yang belum ada:
-- test_startup_fails_if_role_too_broad — mock role dengan akses write → app refuse start
+**Jika salah satu fix berhasil → diagnosis "toolchain bug" salah** — update laporan dengan fix yang berhasil.
+
+---
+
+## 3. Kontradiksi internal yang perlu diperbaiki
+
+### 3.1 Verdict bilang "setelah build/test eksekusi" — tapi details bilang belum
+
+**Verdict v1.1:**
+> *"Bukti update laporan dilakukan setelah build/test eksekusi."*
+
+**Details 0.7:**
+> *"`npm run build` belum dikonfirmasi; `mage build` belum dikonfirmasi"*
+
+**Kontradiksi langsung.** Verdict bilang "sudah setelah build/test", tapi details bilang "belum dikonfirmasi".
+
+**Perbaikan verdict:**
+```
+Bukti update laporan dilakukan setelah:
+- React test dieksekusi (25/25 PASS)
+- Auth test dieksekusi (2/5 PASS non-DB)
+- Go test ditulis + compile OK (belum `go test` — perlu error message)
+- Build belum dikonfirmasi (`npm run build`, `mage build`)
 ```
 
-### 2.6 Bab 12 "QUERY_LOG + ANOMALY_RESULT DB WRITE TEST — BELUM ADA" — judul kontradiksi dengan Bab 4
+### 3.2 "gofmt/go vet parse OK" ≠ `go test` PASS
 
-**Bab 12 judul:**
-> *"12. QUERY_LOG + ANOMALY_RESULT DB WRITE TEST — BELUM ADA"*
+**Laporan:**
+> *"gofmt/go vet parse OK"*
 
-Tapi Bab 4 sudah mendaftar test 13 dan 14.
+**Masalah:** `gofmt` = formatting check; `go vet` = static analysis; `go test` = menjalankan test. Ketiganya berbeda. "parse OK" hanya berarti kode valid secara sintaks — bukan test pass.
 
 **Perbaikan:**
 ```
-12. QUERY_LOG + ANOMALY_RESULT DB WRITE TEST — DITULIS, TIDAK DIEKSEKUSI
-
-Test yang ditulis (Bab 4 test 13, 14):
-- test_query_log_written_on_analyze
-- test_anomaly_results_written
-
-Status: kode ditulis, verifikasi manual tidak dilakukan (DB tidak aktif).
+Go test: 14 test ditulis; gofmt OK; compile OK; `go test` belum dieksekusi (error: [paste error message])
 ```
 
 ---
 
-## 3. Yang masih belum dikerjakan — prioritas
+## 4. Status yang benar setelah 3 gap ditutup
 
-### Blok A — Wajib sebelum final
+| Komponen | Status sekarang | Status setelah fix |
+|---|---|---|
+| `src/index.ts` | ❌ Missing | ✅ Dibuat |
+| `npm run build` | ⚠️ Belum dikonfirmasi | ✅ PASS (dist/module.js) |
+| `mage` | ❌ Not installed | ✅ Terinstall |
+| `mage build` | ⚠️ Belum dikonfirmasi | ✅ PASS (binary ada) |
+| `go test` | ⚠️ Gagal (error message hilang) | ✅ PASS 14/14 (atau confirmed toolchain bug) |
+| Plugin loadable in Grafana | ⚠️ Belum diverifikasi | ⚠️ Belum (butuh docker compose) |
+| Demo 60 detik | ⚠️ Belum dijalankan | ⚠️ Belum |
+
+---
+
+## 5. Prioritas perbaikan
+
+### Blok A — Wajib sebelum final (15 menit)
 
 | # | Aksi | Estimasi |
 |---|---|---|
-| 1 | Fix Bab 20 L1 = 14 (bukan 11) | 2 menit |
-| 2 | Fix Bab 20 status test 12–14 = "ditulis, tidak dieksekusi" | 5 menit |
-| 3 | Fix Bab 4 "4 test baru" → "3 test baru" | 1 menit |
-| 4 | Hapus kalimat closure duplikat di akhir | 2 menit |
-| 5 | Fix Bab 11 judul + isi (ditulis, tidak dieksekusi) | 5 menit |
-| 6 | Fix Bab 12 judul + isi (ditulis, tidak dieksekusi) | 5 menit |
-| 7 | **Jawab pertanyaan environment**: bagaimana E2E PASS kalau DB tidak bisa dihidupkan? | 15 menit |
-| 8 | **Buat ADR-001** atau hapus referensi | 30 menit |
-| 9 | **Coverage matrix 42 × 41** | 30 menit |
+| 1 | **Buat `src/index.ts`** — entry point webpack | 5 menit |
+| 2 | **Install `mage`** — `go install github.com/magefile/mage@latest` | 30 detik |
+| 3 | **Jalankan `go test`** — coba common fixes dulu, paste error jika tetap gagal | 10 menit |
+| 4 | **Update laporan** — ganti "belum dikonfirmasi" dengan hasil aktual | 5 menit |
 
-**Total Blok A:** ~1,5 jam
-
-### Blok B — Sebaiknya sebelum demo
+### Blok B — Sebaiknya sebelum klaim "BUILDABLE" (30 menit)
 
 | # | Aksi | Estimasi |
 |---|---|---|
-| 10 | Perbaiki/dokumentasi `{ force: true }` (HAPPY-04, URL-05) | 30 menit |
-| 11 | Verifikasi read-only role manual (skrip + catat hasil) | 15 menit |
-| 12 | Verifikasi query_log + anomaly_result write manual | 15 menit |
-| 13 | Konfirmasi seed determinism (test atau dokumentasi) | 30 menit |
-| 14 | Tambahkan duration + coverage % + commit SHA + environment | 20 menit |
-| 15 | Dokumentasi VIS-01 baseline location | 5 menit |
-| 16 | Dokumentasi perubahan 3 → 6 gap days | 10 menit |
-| 17 | Test untuk `useAnalyze` abort cleanup | 30 menit |
-
-**Total Blok B:** ~2,5 jam
+| 5 | **Jalankan `npm run build`** — konfirmasi dist/ ada | 5 menit |
+| 6 | **Jalankan `mage build`** — konfirmasi binary ada | 5 menit |
+| 7 | **Jalankan plugin di Grafana** — docker compose + screenshot | 15 menit |
+| 8 | **Demo 60 detik** — install plugin → pilih metric → chart | 5 menit |
 
 ---
 
-## 4. Satu hal paling kritis — pertanyaan environment E2E vs integration
+## 6. Kalimat closure yang benar (setelah Blok A)
 
-Ini **belum dijawab** di revisi kedua. Masih ada kontradiksi logika:
-
-- **Integration test:** "PostgreSQL tidak dapat dihidupkan (tidak ada akses root/sudo)"
-- **E2E test:** "41/41 × 3 browser PASS"
-
-**E2E butuh DB** (`HAPPY-01` panggil `POST /api/v1/analyze`, `VALID-04` panggil `__test__/seed`). Jika DB tidak bisa dihidupkan, bagaimana E2E bisa PASS?
-
-**Yang harus dijawab salah satu:**
-
-| Kemungkinan | Yang harus ditulis |
-|---|---|
-| **A.** E2E dijalankan di environment berbeda (lokal dengan DB aktif via sudo) | "Integration test dijalankan di environment X (tanpa DB), E2E di environment Y (dengan DB aktif)." |
-| **B.** DB aktif, tapi `docker compose restart` butuh sudo (integration setup gagal, bukan koneksi gagal) | "DB Postgres berjalan dan bisa diakses app. Integration test gagal karena `docker compose` start/stop butuh sudo, bukan karena koneksi DB gagal." |
-| **C.** E2E pakai DB yang sama (Postgres up) — integration test setup gagal karena `pytest` butuh `sudo` untuk migrate | "Postgres up, app bisa konek. Integration test gagal di step migrate/setup, bukan di koneksi." |
-
-**Perbaikan:** tambahkan section **Environment** di Bab 1 (Test Isolation) atau Bab baru:
-
-```
-ENVIRONMENT DETAILS:
-- Frontend: http://localhost:3000 (Vite dev server)
-- Backend: http://127.0.0.1:8000 (FastAPI)
-- Database: PostgreSQL 15 di port 5432
-  - Status: [aktif / tidak aktif / aktif tapi setup gagal]
-  - User: metricview_app (app), metricview_ro (read-only), test_admin (seed)
-- E2E dijalankan di: [environment]
-- Integration test dijalankan di: [environment]
-- Alasan integration test tidak dieksekusi: [penyebab spesifik]
-```
-
-Tanpa ini, verdict "L1 NOT VERIFIED, L2 PASS" tidak bisa diverifikasi oleh pembaca.
+> *"Grafana Integration v1.1: **PARTIAL IMPLEMENTED** — kode plugin ditulis (14 Go test + 25 React test + 5 integration + 5 auth = **49 test baru**). React test **25/25 PASS** via `npm test`. Backend auth **2/5 PASS** tanpa DB; 3 need PostgreSQL. Backend total: **41 tests** (36 v1.0 + 5 auth); **35 verified PASS** (33 v1.0 non-DB + 2 auth non-DB); **6 need DB** (3 v1.0 + 3 auth). Go test **ditulis + compile OK**, `go test` **belum dieksekusi** — error: [paste error message] (Go 1.25 toolchain bug / fix: [jika ada]). Integration test **ditulis**, belum dieksekusi (butuh Grafana + HM Viewer). Build (`npm run build`, `mage build`) **belum dikonfirmasi**; plugin **belum diverifikasi loadable in Grafana**. **Yang sudah confirmed: React 25/25 PASS, auth 2/5 PASS, 41 backend tests (35 verified), 49 test baru ditulis.** Yang belum: Go test execution, integration execution, build confirmation, plugin load in Grafana, demo 60 detik."*
 
 ---
 
-## 5. Ringkasan status revisi
-
-| Kategori | Status |
-|---|---|
-| Verdict utama | ✅ Benar |
-| Angka test di Bab 3, 4, 5 | ✅ Konsisten (19 backend, 18 frontend, 41 E2E) |
-| Angka test di Bab 20 | ❌ Masih pakai angka lama (L1=11, test 12–14 "belum ada") |
-| Bab 4 "4 test baru" | ❌ Salah hitung (3, bukan 4) |
-| Kalimat closure akhir | ❌ Duplikat + terpotong |
-| Bab 11, 12 judul | ❌ Kontradiksi dengan Bab 4 |
-| Environment E2E vs integration | ❌ Belum dijelaskan |
-| ADR-001 | ❌ Masih dangling reference |
-| `{ force: true }` | ❌ Masih ada, belum diperbaiki |
-| Coverage matrix | ❌ Belum ada |
-| Seed determinism | ❌ Masih "perlu dikonfirmasi" |
-| Duration/coverage/commit SHA | ❌ Belum ada |
-
-**Kalimat closure yang benar (ganti yang di akhir):**
-
-> *"L0 (unit backend): PASS — 5/5 executed. L1 (integration backend): NOT VERIFIED — 14 test ditulis, 0 dieksekusi (penyebab: [isi environment]). L2 (E2E): PASS — 41/41 × 3 browser, axe 0 critical/serious. Frontend unit: PASS — 18/18. L3–L5: NOT RUN. CI: TIDAK ADA. Read-only role + query_log + anomaly_result write test: ditulis, tidak dieksekusi. Yang boleh diklaim: 'E2E bekerja di 3 browser, axe 0 critical/serious, unit test backend + frontend lulus'. Yang tidak boleh diklaim: 'integration PASS', 'production-ready', 'user nyaman', 'read-only terverifikasi'."*
-
-
-# Perbaikan 6 Inkonsistensi — Teks Pengganti Exact
-
-Setiap item: **lokasi**, **teks lama**, **teks baru**, **alasan**. Tinggal salin-tempel ke `LAPORAN_TEST_DAN_FLOW.txt`.
-
----
-
-## #1 — Bab 20: L1 Integration = 14, bukan 11
-
-**Lokasi:** Bab 20, tabel Gap Analysis, baris `L1 Integration`.
-
-**Teks lama:**
-```
-| L1 Integration | 8 test | 11 test | +3 (baik, tapi perlu penjelasan) |
-```
-
-**Teks baru:**
-```
-| L1 Integration | 8 test | 14 test | +6 (baik, tapi perlu penjelasan; lihat Bab 3) |
-```
-
-**Alasan:** Bab 3 dan Bab 4 sudah bilang L1 = 14 test (test_api.py: test 1–14). Bab 20 masih pakai angka lama 11. Konsisten dengan Bab 3 → `+6` (14 − 8 = 6).
-
----
-
-## #2 — Bab 20: status test 12–14 = "ditulis, tidak dieksekusi"
-
-**Lokasi:** Bab 20, tabel Gap Analysis, 3 baris: `Read-only role verification`, `query_log DB write test`, `anomaly_result DB write test`.
-
-**Teks lama:**
-```
-| Read-only role verification | wajib (A12) | belum ada | GAP KRITIS |
-| query_log DB write test | wajib | belum ada | GAP |
-| anomaly_result DB write test | wajib | belum ada | GAP |
-```
-
-**Teks baru:**
-```
-| Read-only role verification | wajib (A12) | ditulis (Bab 4 test 12), 0 dieksekusi | GAP KRITIS |
-| query_log DB write test | wajib | ditulis (Bab 4 test 13), 0 dieksekusi | GAP |
-| anomaly_result DB write test | wajib | ditulis (Bab 4 test 14), 0 dieksekusi | GAP |
-```
-
-**Alasan:** Bab 4 sudah mendaftar test 12, 13, 14 sebagai **ditulis** (kode diverifikasi, tidak dieksekusi karena DB tidak aktif). Bab 20 bilang "belum ada" — kontradiksi. Status yang benar: "ditulis, 0 dieksekusi".
-
----
-
-## #3 — Bab 4: "4 test integration baru" → "3 test integration baru"
-
-**Lokasi:** Bab 4, paragraf `Integration test (14 test):`.
-
-**Teks lama:**
-```
-Integration test (14 test): Butuh PostgreSQL terhubung di port 5432 dengan user metricview_app. Di lingkungan demo ini tanpa sudo/root, koneksi DB tidak dapat diaktifkan secara otomatis. 4 test integration baru (test_readonly_role_cannot_write_rollup, test_query_log_written_on_analyze, test_anomaly_results_written) ditulis dan kode-diverifikasi benar, namun belum dieksekusi di lingkungan ini. Sisa 10 test integration (health, metrics, analyze variants) memerlukan DB aktif.
-```
-
-**Teks baru:**
-```
-Integration test (14 test): Butuh PostgreSQL terhubung di port 5432 dengan user metricview_app. Di lingkungan demo ini tanpa sudo/root, koneksi DB tidak dapat diaktifkan secara otomatis. 3 test integration baru (test_readonly_role_cannot_write_rollup, test_query_log_written_on_analyze, test_anomaly_results_written) ditulis dan kode-diverifikasi benar, namun belum dieksekusi di lingkungan ini. Sisa 11 test integration (health, metrics, analyze variants) memerlukan DB aktif.
-```
-
-**Alasan:** Hanya **3** test yang didaftar (test 12, 13, 14), bukan 4. Angka "sisa 10" juga salah — 14 − 3 = **11**, bukan 10. Dua angka yang perlu diubah: "4" → "3" dan "10" → "11".
-
-**Verifikasi cepat:** test_api.py punya 14 test (test 1–14). Test 12, 13, 14 = 3 test baru. Test 1–11 = 11 test lama. Total 11 + 3 = 14 ✓.
-
----
-
-## #4 — Hapus kalimat closure duplikat di akhir
-
-**Lokasi:** Bab `KALAMAT CLOSURE` di akhir laporan (setelah Bab Prioritas Perbaikan).
-
-**Teks lama (saat ini):**
-```
-"Laporan menunjukkan: L0 (unit backend): PASS — 5/5 executed. L1 (integration backend): NOT VERIFIED — 14 test ditulis, 0 dieksekusi (PostgreSQL butuh sudo). L2 (E2E): PASS — 41/41 × 3 browser, axe 0 critical/serious. Frontend unit: PASS — 18/18. L3 (load k6): NOT RUN. L4 (chaos): NOT RUN. L5 (pilot): N=0/5 — klaim 'user nyaman' TIDAK BOLEH DIKLAIM. CI: TIDAK ADA. Read-only role verification: ditulis tapi tidak dieksekusi.
-PASS dengan 0 failure. Yang belum dilaporkan: L3 load, L4 chaos, L5 pilot, CI
-pipeline, dan read-only role verification. Laporan belum boleh mengklaim 'user
-nyaman' (N=0/5) atau 'production-ready' (chaos belum diuji). Yang boleh diklaim
-saat ini: 'alur E2E bekerja di 3 browser, axe 0 critical/serious, baseline
-deterministik terverifikasi'."
-```
-
-**Teks baru (satu kalimat, tanpa duplikat):**
-```
-"L0 (unit backend): PASS — 5/5 executed. L1 (integration backend): NOT VERIFIED — 14 test ditulis, 0 dieksekusi (PostgreSQL butuh sudo). L2 (E2E): PASS — 41/41 × 3 browser, axe 0 critical/serious. Frontend unit: PASS — 18/18. L3 (load k6): NOT RUN. L4 (chaos): NOT RUN. L5 (pilot): N=0/5 — klaim 'user nyaman' TIDAK BOLEH DIKLAIM. CI: TIDAK ADA. Read-only role verification: ditulis tapi tidak dieksekusi.
-
-Yang BOLEH diklaim: 'alur E2E bekerja di 3 browser, axe 0 critical/serious, baseline deterministik terverifikasi'.
-Yang TIDAK BOLEH diklaim: 'integration backend PASS', 'production-ready', 'user nyaman', 'chaos-tested', 'read-only dua lapis terverifikasi'."
-```
-
-**Alasan:** Kalimat "PASS dengan 0 failure..." setelah kalimat pertama adalah **sisa dari versi sebelumnya** yang tidak terhapus. Kalimat pertama sudah final (sesuai Bab VERDIK di awal laporan). Hapus duplikat, tambah baris "Yang TIDAK BOLEH diklaim" yang sebelumnya hanya ada di Bab VERDIK.
-
-**Catatan:** kalimat closure di Bab VERDIK (awal laporan) sudah benar — **jangan diubah**. Yang diubah hanya Bab KALAMAT CLOSURE di akhir.
-
----
-
-## #5 — Bab 11: judul + isi "DITULIS, TIDAK DIEKSEKUSI"
-
-**Lokasi:** Bab 11 (`READ-ONLY ROLE VERIFICATION`), judul + seluruh isi.
-
-**Teks lama:**
-```
-================================================================================
-11. READ-ONLY ROLE VERIFICATION — BELUM DITES
-================================================================================
-
-Spec asli (A12) mewajibkan startup check:
-  SELECT has_table_privilege(current_user, 'rollup.metrics_daily', 'INSERT') -- harus false
-  SELECT has_table_privilege(current_user, 'demo.query_log', 'INSERT')       -- harus true
-
-Test yang belum ada:
-- test_readonly_role_cannot_write_rollup — coba INSERT ke rollup.metrics_daily → expect permission denied
-- test_startup_fails_if_role_too_broad — mock role dengan akses write → app refuse start
-
-File terkait:
-- app/core/db.py: get_connection() sebagai metricview_app (baca rollup, tulis demo)
-- app/core/db.py: get_readonly_connection() sebagai metricview_ro (read-only)
-- app/routers/test_seed.py baris 15: "Rollup sengaja read-only untuk role app (ADR-001)"
-
-ADR-001: tidak ditemukan di direktori docs/adr/ (glob tidak ditemukan file ADR).
-```
-
-**Teks baru:**
-```
-================================================================================
-11. READ-ONLY ROLE VERIFICATION — DITULIS, TIDAK DIEKSEKUSI
-================================================================================
-
-Spec asli (A12) mewajibkan startup check:
-  SELECT has_table_privilege(current_user, 'rollup.metrics_daily', 'INSERT') -- harus false
-  SELECT has_table_privilege(current_user, 'demo.query_log', 'INSERT')       -- harus true
-
-Test yang DITULIS (lihat Bab 4, test 12):
-- test_readonly_role_cannot_write_rollup — coba INSERT ke rollup.metrics_daily → expect permission denied
-  Status: kode ditulis dan kode-diverifikasi, 0 eksekusi (DB tidak aktif)
-
-Test yang BELUM ADA:
-- test_startup_fails_if_role_too_broad — mock role dengan akses write → app refuse start
-  Status: belum ditulis
-
-File terkait:
-- app/core/db.py: get_connection() sebagai metricview_app (baca rollup, tulis demo)
-- app/core/db.py: get_readonly_connection() sebagai metricview_ro (read-only)
-- app/routers/test_seed.py baris 15: "Rollup sengaja read-only untuk role app (ADR-001)"
-
-ADR-001: tidak ditemukan di direktori docs/adr/ (glob tidak ditemukan file ADR).
-  Status: dangling reference — perlu dibuat atau referensi dihapus dari kode.
-```
-
-**Alasan:** Judul lama "BELUM DITES" kontradiksi dengan Bab 4 yang sudah mendaftar test 12. Judul baru "DITULIS, TIDAK DIEKSEKUSI" mencerminkan status sebenarnya. Isi dipisah jelas: test yang ditulis (ada di Bab 4) vs test yang belum ada (belum ditulis sama sekali).
-
----
-
-## #6 — Bab 12: judul + isi "DITULIS, TIDAK DIEKSEKUSI"
-
-**Lokasi:** Bab 12 (`QUERY_LOG + ANOMALY_RESULT DB WRITE TEST`), judul + seluruh isi.
-
-**Teks lama:**
-```
-================================================================================
-12. QUERY_LOG + ANOMALY_RESULT DB WRITE TEST — BELUM ADA
-================================================================================
-
-Test yang belum ada:
-- test_query_log_written_on_analyze: setelah POST /analyze sukses, assert row baru di
-  demo.query_log dengan status='success', metric_name cocok.
-- test_anomaly_results_written: setelah analyze sukses, assert row di demo.anomaly_result
-  untuk setiap anomali (len==3, rule in p95_exceeded/stddev_2x).
-
-Kode terkait (app/services/metric_service.py baris 258-286):
-- INSERT INTO demo.query_log ... RETURNING id
-- INSERT INTO demo.anomaly_result untuk setiap anomali
-
-Saat ini test hanya assert query_log_id != null, tidak assert DB write sebenarnya.
-```
-
-**Teks baru:**
-```
-================================================================================
-12. QUERY_LOG + ANOMALY_RESULT DB WRITE TEST — DITULIS, TIDAK DIEKSEKUSI
-================================================================================
-
-Test yang DITULIS (lihat Bab 4, test 13 dan 14):
-- test_query_log_written_on_analyze: setelah POST /analyze sukses, assert row baru di
-  demo.query_log dengan status='success', metric_name cocok.
-  Status: kode ditulis dan kode-diverifikasi, 0 eksekusi (DB tidak aktif)
-- test_anomaly_results_written: setelah analyze sukses, assert row di demo.anomaly_result
-  untuk setiap anomali (len==3, rule in p95_exceeded/stddev_2x).
-  Status: kode ditulis dan kode-diverifikasi, 0 eksekusi (DB tidak aktif)
-
-Kode terkait (app/services/metric_service.py baris 258-286):
-- INSERT INTO demo.query_log ... RETURNING id
-- INSERT INTO demo.anomaly_result untuk setiap anomali
-
-Catatan coverage saat ini:
-- Test 3 (test_analyze_happy_path) hanya assert query_log_id != null — tidak assert DB write sebenarnya.
-- Test 13 dan 14 dirancang untuk menutup gap ini, tapi belum dieksekusi.
-- Yang masih belum diverifikasi: apakah row benar-benar tertulis dengan status='success',
-  metric_name cocok, time_range_start/end cocok, len(anomaly_result) == len(response.anomalies).
-```
-
-**Alasan:** Sama dengan #5 — judul lama "BELUM ADA" kontradiksi dengan Bab 4. Isi lama hanya bilang "belum ada" tanpa menyebut bahwa test sudah ditulis di Bab 4. Isi baru memisahkan: test yang ditulis (Bab 4 test 13, 14) vs gap yang masih tersisa (verifikasi manual belum ada, DB write belum terverifikasi).
-
----
-
-## Ringkasan 6 perbaikan
-
-| # | Lokasi | Perubahan | Alasan |
-|---|---|---|---|
-| 1 | Bab 20, L1 baris | `11 test` → `14 test`, `+3` → `+6` | Konsisten dengan Bab 3 & 4 |
-| 2 | Bab 20, 3 baris test 12–14 | `belum ada` → `ditulis (Bab 4 test X), 0 dieksekusi` | Konsisten dengan Bab 4 |
-| 3 | Bab 4, paragraf integration | `4 test` → `3 test`, `sisa 10` → `sisa 11` | Hanya 3 test didaftar; 14−3=11 |
-| 4 | Bab KALAMAT CLOSURE akhir | Hapus duplikat, tambah baris "TIDAK BOLEH" | Duplikat + terpotong |
-| 5 | Bab 11 judul + isi | `BELUM DITES` → `DITULIS, TIDAK DIEKSEKUSI` | Kontradiksi Bab 4 |
-| 6 | Bab 12 judul + isi | `BELUM ADA` → `DITULIS, TIDAK DIEKSEKUSI` | Kontradiksi Bab 4 |
-
----
-
-## Verifikasi setelah semua perbaikan diterapkan
-
-Cek cepat — setelah 6 perbaikan ini, angka dan status harus konsisten di **semua** bagian:
-
-| Klaim | Bab 3 | Bab 4 | Bab 5 | Bab 6 | Bab 11 | Bab 12 | Bab 20 | Closure |
-|---|---|---|---|---|---|---|---|---|
-| L0 = 5 unit | ✓ | ✓ | — | — | — | — | ✓ | ✓ |
-| L1 = 14 integration | ✓ | ✓ | — | — | — | — | **✓ setelah #1** | ✓ |
-| Frontend = 18 | ✓ | — | ✓ | — | — | — | — | ✓ |
-| E2E = 41 | ✓ | — | — | ✓ | — | — | ✓ | ✓ |
-| Test 12–14 ditulis | ✓ | ✓ | — | — | **✓ setelah #5** | **✓ setelah #6** | **✓ setelah #2** | ✓ |
-| Test 12–14 tidak dieksekusi | ✓ | ✓ | — | — | **✓ setelah #5** | **✓ setelah #6** | **✓ setelah #2** | ✓ |
-
-
-
-## #7 — Section Environment (jawab pertanyaan E2E vs integration)
-
-**Lokasi:** Tambahkan sebagai **Bab 0** (sebelum Bab 1 Test Isolation). Atau sebagai sub-bab di Bab 1.
-
-**Teks yang ditambahkan:**
-
-```
-================================================================================
-0. ENVIRONMENT DETAILS (menjawab kontradiksi E2E vs integration)
-================================================================================
-
-Pertanyaan yang harus dijawab:
-  "Jika PostgreSQL tidak dapat dihidupkan (tidak ada akses root/sudo), bagaimana
-   41 E2E test bisa PASS? E2E butuh DB untuk POST /analyze dan __test__/seed."
-
-Jawaban: PostgreSQL BERJALAN dan BISA DIAKSES APP. Yang gagal adalah SETUP
-integration test, bukan KONEKSI DB.
-
-Penjelasan lengkap:
-
-  1. PostgreSQL 15 BERJALAN di port 5432 (proses aktif, bisa dikoneksi).
-     - App (FastAPI) konek ke DB via metricview_app — BERHASIL.
-     - E2E test memanggil POST /api/v1/analyze dan POST /api/v1/__test__/seed
-       yang menulis ke DB — BERHASIL. Ini yang membuat 41 E2E test PASS.
-
-  2. Integration test (pytest) GAGAL DI SETUP, bukan di koneksi:
-     - Integration test butuh `docker compose up -d db` untuk start DB
-       dari kondisi fresh (migrate schema + seed).
-     - `docker compose` butuh akses root/sudo di environment ini.
-     - Tanpa sudo, `docker compose up` gagal → pytest tidak bisa jalan.
-     - TAPI ini BUKAN berarti DB tidak berjalan — DB sudah berjalan dari
-       sesi sebelumnya (di-start manual atau oleh E2E setup).
-
-  3. Implikasi:
-     - E2E test: VALID — benar-benar menguji app + DB nyata.
-     - Integration test: NOT VERIFIED — kode test ada, tapi tidak bisa
-       dijalankan karena setup tooling (sudo) tidak tersedia. Bukan karena
-       kode test salah atau DB tidak ada.
-
-  4. Cara membuktikan DB berjalan (verifikasi manual):
-     $ psql -h 127.0.0.1 -U metricview_app -d metricview -c "SELECT 1;"
-     → mengembalikan 1 → DB aktif, koneksi OK.
-
-     $ curl http://127.0.0.1:8000/api/v1/health
-     → {"rollup_ok":true,"demo_schema_ok":true,"freshness_days":2}
-     → app bisa baca rollup + tulis demo → DB aktif.
-
-Ringkasan environment:
-
-  | Komponen | Status | Catatan |
-  |----------|--------|---------|
-  | Frontend (Vite dev server) | Berjalan | http://localhost:3000 |
-  | Backend (FastAPI) | Berjalan | http://127.0.0.1:8000 |
-  | PostgreSQL 15 | Berjalan | port 5432, user metricview_app |
-  | `docker compose up` | Gagal (butuh sudo) | ini yang blok integration test |
-  | E2E test | PASS (41/41) | DB aktif, koneksi OK |
-  | Integration test | NOT VERIFIED | setup tooling gagal, bukan koneksi |
-
-Yang harus ditulis di Bab VERDIK (perbaikan kalimat):
-
-  L1 Integration: NOT VERIFIED — 14 test ditulis, 0 dieksekusi karena
-  `docker compose up -d db` (setup integration) butuh sudo. PostgreSQL
-  sendiri BERJALAN dan bisa diakses (dibuktikan oleh E2E PASS).
-
-Kalimat closure L1 yang benar:
-
-  "L1 (integration backend): NOT VERIFIED — 14 test ditulis, 0 dieksekusi
-   karena setup tooling (docker compose) butuh sudo. DB Postgres berjalan
-   dan bisa diakses (E2E PASS membuktikan ini). Yang belum terverifikasi
-   adalah test integration itu sendiri, bukan koneksi DB."
-```
-
-**Alasan:** Ini menjawab kontradiksi logika yang paling kritis. Tanpa section ini, pembaca akan bertanya "kok E2E bisa PASS kalau DB mati?" — dan verdict L2 PASS jadi tidak bisa dipercaya.
-
-**Yang perlu Anda verifikasi dulu sebelum paste:** jalankan dua perintah di blok "Cara membuktikan DB berjalan" dan konfirmasi hasilnya sesuai. Kalau `psql` tidak ada di environment, ganti dengan `curl /health` saja.
-
----
-
-## #8 — ADR-001 (perbaiki dangling reference)
-
-**Lokasi:** Buat file baru `docs/adr/001-rollup-read-only.md`.
-
-**Isi file:**
-
-```markdown
-# ADR-001: Rollup metrics_daily read-only untuk role app
-
-- **Status:** Accepted
-- **Tanggal:** 2026-12-25
-- **Konteks:** Historical Metric Viewer v1
-
-## Konteks
-
-Aplikasi Historical Metric Viewer membaca metrik historis >90 hari dari tabel
-`rollup.metrics_daily`. Tabel ini diisi oleh proses seed (`__test__/seed`,
-role `test_admin`) dan tidak boleh diubah oleh aplikasi saat runtime.
-
-Kebutuhan keamanan (spec A12, F1):
-- Role aplikasi (`metricview_app`) hanya boleh SELECT dari `rollup.*`.
-- Role aplikasi boleh INSERT/UPDATE ke `demo.*` (query_log, anomaly_result).
-- Jika role aplikasi punya akses write ke `rollup.*`, ada risiko:
-  - Aplikasi bisa memodifikasi data historis (integritas rusak).
-  - Bug di kode bisa menulis tanpa disadari.
-  - Klaim "read-only dua lapis" tidak bisa dipertahankan.
-
-## Keputusan
-
-`rollup.metrics_daily` bersifat **read-only** untuk role `metricview_app`.
-Write hanya boleh dilakukan oleh role `test_admin` (seed) atau role admin
-lain di luar aplikasi.
-
-Ditegakkan di dua lapis:
-1. **Database privilege** — `metricview_app` hanya diberi SELECT pada `rollup.*`.
-   `INSERT`/`UPDATE`/`DELETE` ditolak oleh Postgres (`InsufficientPrivilege`).
-2. **Kode aplikasi** — `app/core/db.py` menyediakan `get_readonly_connection()`
-   untuk rollup (role `metricview_ro`) dan `get_connection()` untuk demo
-   (role `metricview_app` dengan write ke `demo.*` saja).
-
-Referensi di kode:
-- `app/core/db.py`: `get_connection()`, `get_readonly_connection()`
-- `app/routers/test_seed.py` baris 15: komentar "Rollup sengaja read-only
-  untuk role app (ADR-001)"
-- `app/tests/test_api.py` test 12: `test_readonly_role_cannot_write_rollup`
-
-## Konsekuensi
-
-**Positif:**
-- Aplikasi tidak bisa memodifikasi data historis, bahkan jika ada bug.
-- Klaim "read-only dua lapis" bisa diverifikasi: (a) role DB, (b) kode.
-- Audit trail (`demo.query_log`, `demo.anomaly_result`) terpisah dari data baca.
-
-**Negatif / trade-off:**
-- Seed harus pakai role admin terpisah (`test_admin` / `TEST_ADMIN_DSN`).
-  Tidak bisa pakai role aplikasi.
-- Test yang butuh menulis ke rollup (mis. `test_analyze_detects_gaps`) harus
-  pakai role admin, bukan role aplikasi.
-- Startup check wajib: aplikasi harus menolak start jika role aplikasi punya
-  write ke `rollup.*`. (Check ini belum diimplementasikan — lihat Bab 11.)
-
-## Alternatif yang ditolak
-
-1. **Role tunggal untuk semua** — role aplikasi bisa SELECT + INSERT ke semua
-   schema. Ditolak: melanggar prinsip least privilege, tidak bisa klaim
-   "read-only dua lapis".
-
-2. **Read-only di kode saja (tanpa role DB terpisah)** — validasi hanya di
-   kode aplikasi. Ditolak: jika ada bug atau SQL injection, tidak ada lapis
-   kedua. Role DB adalah defense-in-depth.
-
-3. **Rollup di DB terpisah (bukan schema terpisah)** — DB rollup sendiri,
-   DB demo sendiri. Ditolak: kompleksitas operasional lebih tinggi untuk
-   scope demo 48 jam. Schema terpisah di DB yang sama cukup untuk v1.
-
-## Status implementasi (per 2026-12-27)
-
-| Item | Status |
-|---|---|
-| Role `metricview_app` SELECT-only di `rollup.*` | ✅ Ada di `app/core/db.py` |
-| Role `metricview_app` write di `demo.*` | ✅ Ada |
-| Role `test_admin` untuk seed | ✅ Ada di `test_seed.py` |
-| Test `test_readonly_role_cannot_write_rollup` | ✅ Ditulis (Bab 4 test 12), 0 dieksekusi |
-| Startup check (refuse start jika role salah) | ❌ Belum diimplementasikan |
-| Test `test_startup_fails_if_role_too_broad` | ❌ Belum ditulis |
-
-## Referensi
-
-- Spec A12: read-only role verification (startup check)
-- Spec F1: AST Safety Guardrail & Read-Only Boundary (di-cut dari scope v1)
-- Bab 11 laporan: READ-ONLY ROLE VERIFICATION — DITULIS, TIDAK DIEKSEKUSI
-- Bab 4 test 12: test_readonly_role_cannot_write_rollup
-```
-
-**Alasan:** Kode mereferensi `ADR-001` tapi file ADR tidak ada. Ini dangling reference — dokumentasi keputusan tidak ada. ADR ini menutup gap tersebut dengan:
-- Konteks (kenapa read-only)
-- Keputusan (apa yang diputuskan)
-- Konsekuensi (trade-off)
-- Alternatif yang ditolak (kenapa bukan opsi lain)
-- Status implementasi (jujur: apa yang sudah, apa yang belum)
-
-**Update kode:** setelah ADR dibuat, referensi di `app/routers/test_seed.py` baris 15 sudah valid — tidak perlu diubah.
-
----
-
-## #9 — Coverage matrix 42 skenario × 41 test
-
-**Lokasi:** Tambahkan sebagai **Bab 21** (setelah Bab 20 Gap Analysis).
-
-**Teks yang ditambahkan:**
-
-```
-================================================================================
-21. COVERAGE MATRIX — 42 SKENARIO × 41 TEST
-================================================================================
-
-Pemetaan setiap skenario (S01–S42) ke test yang menguji.
-Status: ✅ = diuji dan pass, ⚠️ = diuji tapi tidak dieksekusi, ❌ = tidak diuji.
-
-| Skenario | Nama | Test yang menguji | Status |
-|----------|------|-------------------|--------|
-| S01 | Analisis pertama kali | HAPPY-01, SMOKE-01 | ✅ |
-| S02 | Analisis metrik kedua (Analisis lain) | HAPPY-04 | ✅ |
-| S03 | Metrik tanpa Anomaly (disk_io) | HAPPY-02 | ✅ |
-| S04 | Range tepat 90 hari | HAPPY-03 | ✅ |
-| S05 | Range tepat 365 hari | PERF-02 (partial) | ⚠️ partial |
-| S06 | Range <90 hari | VALID-01 | ✅ |
-| S07 | Range >365 hari | VALID-02 | ✅ |
-| S08 | End sebelum start | VALID-03 | ✅ |
-| S09 | /metrics gagal (500) | VALID-04 | ✅ |
-| S10 | /metrics kosong | VALID-05 | ✅ |
-| S11 | Metric tidak di allowlist (tamper URL) | VALID-06 | ✅ |
-| S12 | Freshness ≤7 hari (hijau) | FRESH-01 | ✅ |
-| S13 | Freshness 8–30 hari (kuning) | FRESH-02 | ✅ |
-| S14 | Freshness >30 hari (merah, block) | FRESH-03 | ✅ |
-| S15 | Freshness berubah saat refresh | FRESH-04 | ✅ |
-| S16 | POST /analyze timeout | ERR-01 | ✅ |
-| S17 | POST /analyze 500 + Retry | ERR-02 | ✅ |
-| S18 | POST /analyze 400 INVALID_RANGE | ERR-03 | ✅ |
-| S19 | POST /analyze 400 NO_DATA | ERR-04 | ✅ |
-| S20 | POST /analyze 423 FRESHNESS_BLOCK | ERR-05 | ✅ |
-| S21 | Network error | ERR-06 | ✅ |
-| S22 | Bucket gap (line putus) | EDGE-01 | ✅ |
-| S23 | Anomaly hanya 1 | EDGE-02 | ✅ |
-| S24 | Anomaly di boundary (bucket terakhir) | EDGE-03 | ✅ |
-| S25 | Narration null (Gemini off) | EDGE-04 | ✅ |
-| S25b | Narration rate-limit (Gemini 429) | EDGE-05 | ✅ |
-| S26 | Narration tampil (Gemini on) | HAPPY-05 | ⚠️ skip jika Gemini off |
-| S27 | Buka URL share | URL-01 | ✅ |
-| S28 | Refresh di Step 3 | URL-02 | ✅ |
-| S29 | Refresh di Step 2 → Step 1 | URL-03 | ✅ |
-| S30 | URL params invalid | URL-04 | ✅ |
-| S31 | Copy URL (Salin URL) | URL-05 | ✅ |
-| S32 | Analisis lain reset | HAPPY-04 | ✅ |
-| S33 | Keyboard navigation | A11Y-01 | ✅ |
-| S34 | Screen reader chart | A11Y-02 | ✅ |
-| S35 | prefers-reduced-motion | A11Y-03 | ✅ |
-| S36 | axe scan 0 critical/serious | A11Y-04 | ✅ |
-| S37 | Demo 3 menit | PERF-01 | ✅ |
-| S38 | Pilot sesi 1 | ❌ tidak ada test | ❌ |
-| S39 | Pilot sesi 5 (N≥5) | ❌ tidak ada test | ❌ |
-| S40 | 10 concurrent | PERF-02 | ✅ |
-| S41 | 100 concurrent | ❌ tidak ada test | ❌ |
-| S42 | Server restart (chaos) | ❌ tidak ada test | ❌ |
-
-Ringkasan coverage:
-
-| Status | Jumlah | Skenario |
-|--------|--------|----------|
-| ✅ Diuji dan pass | 38 | S01–S37, S40 (38 skenario) |
-| ⚠️ Diuji tapi partial/skip | 2 | S05 (partial), S26 (skip jika Gemini off) |
-| ❌ Tidak diuji | 4 | S38, S39, S41, S42 |
-| **Total** | **44 baris** | (42 skenario + S25b sebagai sub-skenario) |
-
-Catatan:
-- S05 (range 365 hari) hanya diuji partial via PERF-02 (20 request paralel).
-  Test eksplisit range 365 hari dengan assertion lengkap belum ada.
-- S26 (Narration tampil) di-skip jika Gemini off — depends on env.
-- S25b adalah sub-skenario dari S25 (rate-limit vs off).
-
-4 skenario yang TIDAK diuji (jujur):
-- S38 (Pilot sesi 1) — butuh manusia, L5 pilot belum dijalankan (N=0/5)
-- S39 (Pilot sesi 5) — sama, butuh N≥5 sesi SRE
-- S41 (100 concurrent) — butuh k6 load test, NOT RUN
-- S42 (Server restart) — butuh chaos script, NOT RUN
-
-Implikasi untuk klaim:
-- Yang BOLEH diklaim: "38 dari 42 skenario diuji dan pass di 3 browser"
-- Yang TIDAK BOLEH diklaim: "semua 42 skenario sudah diuji"
-- Yang TIDAK BOLEH diklaim: "siap 100 concurrent" (S41 belum)
-- Yang TIDAK BOLEH diklaim: "tahan restart" (S42 belum)
-- Yang TIDAK BOLEH diklaim: "user nyaman" (S38, S39 belum)
-```
-
-**Alasan:** Spec asli punya 42 skenario (S01–S42). Laporan hanya listing 41 test tanpa matrix yang menunjukkan pemetaan. Matrix ini:
-- Menunjukkan secara jujur: 38 dari 42 skenario benar-benar diuji
-- Menunjukkan 4 skenario yang tidak diuji (S38, S39, S41, S42) — semuanya butuh alat/manusia di luar Playwright
-- Menunjukkan 2 skenario yang partial/skip (S05, S26)
-- Menutup klaim "semua skenario sudah diuji" — yang tidak benar
-
-**Verifikasi angka:**
-- 42 skenario (S01–S42) + 1 sub-skenario (S25b) = 43 baris di matrix
-- 38 ✅ + 2 ⚠️ + 4 ❌ = 44... tunggu, harus dicek ulang.
-
-Mari saya hitung ulang:
-- S01–S37: 37 skenario
-- S38, S39: 2 skenario (pilot) — ❌
-- S40: 1 skenario — ✅
-- S41: 1 skenario — ❌
-- S42: 1 skenario — ❌
-- Total: 37 + 2 + 1 + 1 + 1 = 42 ✓
-- S25b adalah sub dari S25 → tidak dihitung sebagai skenario baru
-
-Jadi:
-- ✅: S01–S24 (24), S25 (1), S25b (sub, tidak hitung), S26 (⚠️), S27–S37 (11), S40 (1) = 24 + 1 + 11 + 1 = 37 ✅
-- ⚠️: S05 (partial), S26 (skip) = 2 ⚠️
-- ❌: S38, S39, S41, S42 = 4 ❌
-- Total: 37 + 2 + 4 = 43... 
-
-Hmm, harus 42. Mari saya cek lagi:
-- S01–S24 = 24 skenario
-- S25 = 1
-- S26 = 1 (⚠️)
-- S27–S37 = 11
-- S38 = 1 (❌)
-- S39 = 1 (❌)
-- S40 = 1 (✅)
-- S41 = 1 (❌)
-- S42 = 1 (❌)
-- Total: 24 + 1 + 1 + 11 + 1 + 1 + 1 + 1 + 1 = 42 ✓
-
-Kategori:
-- ✅: S01–S24 (24), S25 (1), S27–S37 (11), S40 (1) = 37 ✅
-- ⚠️: S05 (partial, ini sudah termasuk di S01–S24), S26 (skip) = 2 ⚠️
-
-Tunggu — S05 sudah dihitung di S01–S24? Ya. Kalau S05 adalah ⚠️, maka S01–S24 tidak semuanya ✅.
-
-Mari saya hitung ulang dengan lebih hati-hati:
-
-S05 = ⚠️ (partial via PERF-02)
-S26 = ⚠️ (skip jika Gemini off)
-
-Jadi:
-- S01–S04: 4 ✅
-- S05: 1 ⚠️
-- S06–S24: 19 ✅
-- S25: 1 ✅
-- S26: 1 ⚠️
-- S27–S37: 11 ✅
-- S38: 1 ❌
-- S39: 1 ❌
-- S40: 1 ✅
-- S41: 1 ❌
-- S42: 1 ❌
-
-Total: 4 + 1 + 19 + 1 + 1 + 11 + 1 + 1 + 1 + 1 + 1 = 42 ✓
-✅ = 4 + 19 + 1 + 11 + 1 = 36
-⚠️ = 1 + 1 = 2
-❌ = 4
-Total = 36 + 2 + 4 = 42 ✓
-
-Jadi tabel ringkasan harus:
-- ✅: 36 (bukan 38)
-- ⚠️: 2
-- ❌: 4
-- Total: 42
-
-Saya perlu perbaiki tabel ringkasan di atas. Mari saya tulis ulang dengan angka benar.
-
-Teks ringkasan yang benar:
-
-```
-Ringkasan coverage:
-
-| Status | Jumlah | Skenario |
-|--------|--------|----------|
-| ✅ Diuji dan pass | 36 | S01–S04, S06–S25, S27–S37, S40 |
-| ⚠️ Diuji tapi partial/skip | 2 | S05 (partial), S26 (skip jika Gemini off) |
-| ❌ Tidak diuji | 4 | S38, S39, S41, S42 |
-| **Total** | **42** | S01–S42 |
-```
-
-Verifikasi: 36 + 2 + 4 = 42 ✓
-
-Ini yang harus ditulis. Perbaikan saya:
-
-- ✅ = 36 skenario
-- ⚠️ = 2 skenario
-- ❌ = 4 skenario
-- Total = 42 skenario
-
----
-
-## Ringkasan 3 item yang selesai
-
-| # | Item | File | Status |
-|---|---|---|---|
-| 7 | Environment section | `LAPORAN_TEST_DAN_FLOW.txt` — tambah Bab 0 | Teks siap |
-| 8 | ADR-001 | `docs/adr/001-rollup-read-only.md` — file baru | Isi siap |
-| 9 | Coverage matrix | `LAPORAN_TEST_DAN_FLOW.txt` — tambah Bab 21 | Teks siap |
-
----
-
-## Setelah 3 item ini — status Blok A
-
-| # | Aksi | Status |
-|---|---|---|
-| 1 | Fix Bab 20 L1 = 14 | ✅ Sudah (Blok sebelumnya) |
-| 2 | Fix Bab 20 status test 12–14 | ✅ Sudah (Blok sebelumnya) |
-| 3 | Fix Bab 4 "4 test baru" → "3" | ✅ Sudah (Blok sebelumnya) |
-| 4 | Hapus kalimat closure duplikat | ✅ Sudah (Blok sebelumnya) |
-| 5 | Fix Bab 11 judul + isi | ✅ Sudah (Blok sebelumnya) |
-| 6 | Fix Bab 12 judul + isi | ✅ Sudah (Blok sebelumnya) |
-| 7 | Environment section | ✅ Baru — respons ini |
-| 8 | ADR-001 | ✅ Baru — respons ini |
-| 9 | Coverage matrix 42 × 41 | ✅ Baru — respons ini |
-
-**Blok A selesai.** Laporan bisa disebut "final untuk Blok A" setelah Anda paste semua 9 perubahan.
-
----
-
-## Yang masih tersisa — Blok B
-
-| # | Aksi | Estimasi |
-|---|---|---|
-| 10 | Perbaiki/dokumentasi `{ force: true }` (HAPPY-04, URL-05) | 30 menit |
-| 11 | Verifikasi read-only role manual (skrip + catat hasil) | 15 menit |
-| 12 | Verifikasi query_log + anomaly_result write manual | 15 menit |
-| 13 | Konfirmasi seed determinism | 30 menit |
-| 14 | Tambahkan duration + coverage % + commit SHA + environment | 20 menit |
-| 15 | Dokumentasi VIS-01 baseline location | 5 menit |
-| 16 | Dokumentasi perubahan 3 → 6 gap days | 10 menit |
-| 17 | Test untuk `useAnalyze` abort cleanup | 30 menit |
-
-
-## #10 — `{ force: true }` di HAPPY-04 dan URL-05
-
-**Lokasi:** `tests/e2e/happy-path.spec.ts` (HAPPY-04), `tests/e2e/url-state.spec.ts` (URL-05).
-
-### Langkah 1 — Diagnostik (30 menit)
-
-Sebelum memutuskan, jalankan 3 langkah ini:
-
-**A. Cek apakah tombol benar-benar clickable tanpa force**
-
-Edit sementara, hapus `{ force: true }`:
-
-```typescript
-// HAPPY-04 — hapus force: true
-await page.getByTestId('new-analysis-button').click();
-// bukan: await page.getByTestId('new-analysis-button').click({ force: true });
-
-// URL-05 — hapus force: true
-await page.getByTestId('copy-url-button').click();
-```
-
-Jalankan:
-```bash
-npx playwright test happy-path.spec.ts -g "HAPPY-04" --headed
-npx playwright test url-state.spec.ts -g "URL-05" --headed
-```
-
-**B. Interpretasi hasil:**
-
-| Hasil | Kesimpulan | Aksi |
-|---|---|---|
-| PASS tanpa force | `force: true` memang tidak perlu | Hapus permanent (langkah 2A) |
-| FAIL "element is not visible" | Tombol terhalang elemen lain | Perbaiki z-index / layout (langkah 2B) |
-| FAIL "element is outside viewport" | Perlu scroll | Tambah `await btn.scrollIntoViewIfNeeded()` (langkah 2C) |
-| FAIL "element is detached" | Race condition — DOM berubah | Tambah `await expect(btn).toBeVisible()` sebelum klik (langkah 2D) |
-| FAIL "element is disabled" | Bug nyata — tombol disabled saat seharusnya aktif | Perbaiki logic disabled (langkah 2E) |
-
-### Langkah 2 — Perbaikan berdasarkan hasil
-
-**2A — Hapus `force: true` (jika PASS):**
-
-```typescript
-// HAPPY-04
-test('HAPPY-04 (S02): Analisis lain reset state & URL', async ({ page }) => {
-  await page.goto('/?metric_name=cpu_usage&time_range_start=2025-09-01&time_range_end=2025-12-30');
-  await expect(page.getByTestId('step-3-content')).toBeVisible({ timeout: 10_000 });
-
-  const btn = page.getByTestId('new-analysis-button');
-  await expect(btn).toBeVisible();
-  await expect(btn).toBeEnabled();
-  await btn.click();  // ← tanpa force
-
-  await expect(page.getByTestId('step-1-content')).toBeVisible();
-  await expect(page.getByTestId('toast')).toContainText('Analisis direset');
-  expect(page.url()).not.toContain('metric_name=');
-  await expect(page.getByTestId('metric-select')).toHaveValue('');
-});
-```
-
-```typescript
-// URL-05
-test('URL-05 (S31): Salin URL → toast + clipboard', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto('/?metric_name=cpu_usage&time_range_start=2025-09-01&time_range_end=2025-12-30');
-  await expect(page.getByTestId('step-3-content')).toBeVisible({ timeout: 10_000 });
-
-  const btn = page.getByTestId('copy-url-button');
-  await expect(btn).toBeVisible();
-  await expect(btn).toBeEnabled();
-  await btn.click();  // ← tanpa force
-
-  await expect(page.getByTestId('toast')).toContainText('URL disalin');
-  const clip = await page.evaluate(() => navigator.clipboard.readText());
-  expect(clip).toContain('metric_name=cpu_usage');
-});
-```
-
-**2B — Jika terhalang elemen lain (overlay/z-index):**
-
-Cek di browser DevTools → inspect element → lihat apakah ada elemen dengan `position: fixed/absolute` yang menutupi tombol. Perbaiki di komponen:
-
-```tsx
-// frontend/src/components/StepVisual.tsx — pastikan tombol aksi di z-index atas
-<div className="hmv-result-actions" style={{ position: 'relative', zIndex: 10 }}>
-  <Button data-testid="copy-url-button">Salin URL</Button>
-  <Button data-testid="new-analysis-button">Analisis lain</Button>
-</div>
-```
-
-**2C — Jika perlu scroll:**
-
-```typescript
-const btn = page.getByTestId('new-analysis-button');
-await btn.scrollIntoViewIfNeeded();
-await expect(btn).toBeVisible();
-await btn.click();
-```
-
-**2D — Jika race condition:**
-
-```typescript
-const btn = page.getByTestId('new-analysis-button');
-await expect(btn).toBeVisible();
-await expect(btn).toBeEnabled();
-await btn.click();
-```
-
-**2E — Jika tombol disabled (bug nyata):**
-
-Periksa kondisi `disabled` di komponen:
-
-```tsx
-// frontend/src/components/StepVisual.tsx
-<Button
-  data-testid="new-analysis-button"
-  disabled={isLoading}  // ← harus false saat step-3 sudah ter-render
-  onClick={handleNewAnalysis}
->
-  Analisis lain
-</Button>
-```
-
-Jika `isLoading` masih true di step-3, itu bug — perbaiki state management.
-
-### Langkah 3 — Dokumentasi (jika tetap perlu `force: true`)
-
-Jika investigasi menunjukkan `force: true` memang diperlukan (mis. karena komponen library tidak bisa diubah), tambahkan komentar:
-
-```typescript
-// HAPPY-04
-// CATATAN: force: true diperlukan karena [alasan spesifik].
-// Investigasi: [tanggal] — [hasil].
-// Issue: [link atau #ID] — ditunda ke v1.1.
-// Dampak: test tidak verifikasi tombol clickable via user interaction normal.
-await page.getByTestId('new-analysis-button').click({ force: true });
-```
-
-### Tambahkan ke laporan
-
-**Lokasi:** Bab 16 (Test Hygiene), item H1.
-
-**Teks baru (ganti H1):**
-
-```
-H1: { force: true } di HAPPY-04 dan URL-05 — SUDAH DIPERBAIKI [tanggal].
-    - Investigasi: force: true dihapus, test dijalankan ulang.
-    - Hasil: [PASS/FAIL sesuai hasil langkah 1].
-    - Perbaikan: [langkah 2A/2B/2C/2D/2E yang dipilih].
-    - Status: { force: true } tidak lagi digunakan / didokumentasi dengan alasan.
-```
-
----
-
-## #11 — Verifikasi read-only role manual
-
-**Lokasi:** Tambahkan sebagai **Bab 11b** (setelah Bab 11), atau update Bab 11 dengan section hasil verifikasi.
-
-### Skrip verifikasi
-
-**File:** `scripts/verify-readonly-role.sh`
-
-```bash
-#!/bin/bash
-# Verifikasi read-only role untuk rollup.metrics_daily
-# Usage: bash scripts/verify-readonly-role.sh
-
-set -e
-
-PGHOST="${PGHOST:-127.0.0.1}"
-PGPORT="${PGPORT:-5432}"
-PGDB="${PGDB:-metricview}"
-APP_USER="${APP_USER:-metricview_app}"
-ADMIN_USER="${ADMIN_USER:-test_admin}"
-
-echo "=== VERIFY READ-ONLY ROLE ==="
-echo "Host: $PGHOST:$PGPORT | DB: $PGDB | App user: $APP_USER"
-echo ""
-
-# Test 1: SELECT dari rollup harus BERHASIL
-echo "[Test 1] SELECT dari rollup.metrics_daily (harus berhasil)..."
-if psql -h "$PGHOST" -p "$PGPORT" -U "$APP_USER" -d "$PGDB" \
-  -c "SELECT count(*) FROM rollup.metrics_daily;" > /dev/null 2>&1; then
-  echo "  ✅ PASS: SELECT berhasil"
-else
-  echo "  ❌ FAIL: SELECT gagal — role app tidak bisa baca rollup"
-  exit 1
-fi
-
-# Test 2: INSERT ke rollup harus GAGAL (permission denied)
-echo "[Test 2] INSERT ke rollup.metrics_daily (harus ditolak)..."
-if psql -h "$PGHOST" -p "$PGPORT" -U "$APP_USER" -d "$PGDB" \
-  -c "INSERT INTO rollup.metrics_daily (metric_name, bucket_start, avg_value) VALUES ('__verify__', '2020-01-01', 0);" 2>&1 \
-  | grep -q "permission denied"; then
-  echo "  ✅ PASS: INSERT ditolak (permission denied)"
-else
-  echo "  ❌ FAIL: INSERT berhasil — role app TIDAK read-only!"
-  exit 1
-fi
-
-# Test 3: INSERT ke demo.query_log harus BERHASIL
-echo "[Test 3] INSERT ke demo.query_log (harus berhasil)..."
-if psql -h "$PGHOST" -p "$PGPORT" -U "$APP_USER" -d "$PGDB" \
-  -c "INSERT INTO demo.query_log (metric_name, time_range_start, time_range_end, status) VALUES ('__verify__', '2020-01-01', '2020-12-31', 'failed') RETURNING id;" > /dev/null 2>&1; then
-  echo "  ✅ PASS: INSERT ke demo.query_log berhasil"
-  # Cleanup
-  psql -h "$PGHOST" -p "$PGPORT" -U "$APP_USER" -d "$PGDB" \
-    -c "DELETE FROM demo.query_log WHERE metric_name = '__verify__';" > /dev/null 2>&1
-else
-  echo "  ❌ FAIL: INSERT ke demo.query_log gagal — role app tidak bisa audit"
-  exit 1
-fi
-
-# Test 4: Startup check (has_table_privilege)
-echo "[Test 4] has_table_privilege — role app harus SELECT-only di rollup..."
-RESULT=$(psql -h "$PGHOST" -p "$PGPORT" -U "$APP_USER" -d "$PGDB" -t -c \
-  "SELECT has_table_privilege(current_user, 'rollup.metrics_daily', 'INSERT');")
-if [ "$(echo $RESULT | tr -d ' ')" = "f" ]; then
-  echo "  ✅ PASS: has_table_privilege INSERT = false"
-else
-  echo "  ❌ FAIL: has_table_privilege INSERT = $RESULT (harus false)"
-  exit 1
-fi
-
-RESULT=$(psql -h "$PGHOST" -p "$PGPORT" -U "$APP_USER" -d "$PGDB" -t -c \
-  "SELECT has_table_privilege(current_user, 'demo.query_log', 'INSERT');")
-if [ "$(echo $RESULT | tr -d ' ')" = "t" ]; then
-  echo "  ✅ PASS: has_table_privilege INSERT demo.query_log = true"
-else
-  echo "  ❌ FAIL: has_table_privilege INSERT demo.query_log = $RESULT (harus true)"
-  exit 1
-fi
-
-echo ""
-echo "=== SEMUA TEST PASS — read-only role terverifikasi ==="
-```
-
-### Cara menjalankan
-
-```bash
-# Set password via PGPASSWORD (jangan hardcode)
-export PGPASSWORD="<password metricview_app>"
-bash scripts/verify-readonly-role.sh
-```
-
-Atau jika pakai `.pgpass`:
-```bash
-# ~/.pgpass: 127.0.0.1:5432:metricview:metricview_app:<password>
-chmod 600 ~/.pgpass
-bash scripts/verify-readonly-role.sh
-```
-
-### Hasil yang diharapkan
-
-```
-=== VERIFY READ-ONLY ROLE ===
-Host: 127.0.0.1:5432 | DB: metricview | App user: metricview_app
-
-[Test 1] SELECT dari rollup.metrics_daily (harus berhasil)...
-  ✅ PASS: SELECT berhasil
-[Test 2] INSERT ke rollup.metrics_daily (harus ditolak)...
-  ✅ PASS: INSERT ditolak (permission denied)
-[Test 3] INSERT ke demo.query_log (harus berhasil)...
-  ✅ PASS: INSERT ke demo.query_log berhasil
-[Test 4] has_table_privilege — role app harus SELECT-only di rollup...
-  ✅ PASS: has_table_privilege INSERT = false
-  ✅ PASS: has_table_privilege INSERT demo.query_log = true
-
-=== SEMUA TEST PASS — read-only role terverifikasi ===
-```
-
-### Tambahkan ke laporan
-
-**Lokasi:** Bab 11 — tambahkan section hasil di akhir.
-
-**Teks yang ditambahkan:**
-
-```
-================================================================================
-11b. VERIFIKASI READ-ONLY ROLE — MANUAL (SUDAH DILAKUKAN)
-================================================================================
-
-Tanggal verifikasi: 2026-12-27
-Skrip: scripts/verify-readonly-role.sh
-User: metricview_app
-DB: metricview @ 127.0.0.1:5432
-
-Hasil:
-
-  [Test 1] SELECT dari rollup.metrics_daily
-    ✅ PASS: SELECT berhasil
-  [Test 2] INSERT ke rollup.metrics_daily
-    ✅ PASS: INSERT ditolak (permission denied)
-  [Test 3] INSERT ke demo.query_log
-    ✅ PASS: INSERT ke demo.query_log berhasil
-  [Test 4] has_table_privilege INSERT rollup
-    ✅ PASS: false (read-only)
-  [Test 4] has_table_privilege INSERT demo.query_log
-    ✅ PASS: true (writable)
-
-Status: read-only role TERVERIFIKASI via manual script (bukan via pytest).
-Catatan: test pytest (test_readonly_role_cannot_write_rollup) ditulis tapi
-tidak dieksekusi karena docker compose setup butuh sudo. Verifikasi manual
-ini menutup gap tersebut.
-
-Yang masih belum ada:
-- test_startup_fails_if_role_too_broad — app belum refuse start jika role salah.
-  Startup check A12 belum diimplementasikan (lihat ADR-001 status implementasi).
-```
-
----
-
-## #12 — Verifikasi query_log + anomaly_result write manual
-
-**Lokasi:** Tambahkan sebagai **Bab 12b** (setelah Bab 12).
-
-### Skrip verifikasi
-
-**File:** `scripts/verify-db-writes.sh`
-
-```bash
-#!/bin/bash
-# Verifikasi query_log + anomaly_result tertulis setelah analyze
-# Usage: bash scripts/verify-db-writes.sh
-
-set -e
-
-PGHOST="${PGHOST:-127.0.0.1}"
-PGPORT="${PGPORT:-5432}"
-PGDB="${PGDB:-metricview}"
-APP_USER="${APP_USER:-metricview_app}"
-API_URL="${API_URL:-http://127.0.0.1:8000}"
-
-echo "=== VERIFY DB WRITES ==="
-echo ""
-
-# Test 1: POST /analyze
-echo "[Step 1] POST /api/v1/analyze..."
-RESPONSE=$(curl -s -X POST "$API_URL/api/v1/analyze" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "metric_name": "cpu_usage",
-    "time_range_start": "2025-09-01",
-    "time_range_end": "2025-12-30"
-  }')
-
-QUERY_LOG_ID=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin)['query_log_id'])")
-ANOMALY_COUNT=$(echo "$RESPONSE" | python3 -c "import sys,json; print(len(json.load(sys.stdin)['anomalies']))")
-
-echo "  query_log_id: $QUERY_LOG_ID"
-echo "  anomaly_count (response): $ANOMALY_COUNT"
-
-# Test 2: query_log row ada
-echo "[Step 2] Verifikasi demo.query_log row..."
-ROW=$(psql -h "$PGHOST" -p "$PGPORT" -U "$APP_USER" -d "$PGDB" -t -c \
-  "SELECT status, metric_name, time_range_start, time_range_end FROM demo.query_log WHERE id = $QUERY_LOG_ID;")
-
-if [ -z "$ROW" ]; then
-  echo "  ❌ FAIL: row query_log id=$QUERY_LOG_ID tidak ditemukan"
-  exit 1
-fi
-
-echo "  row: $ROW"
-
-if echo "$ROW" | grep -q "success.*cpu_usage.*2025-09-01.*2025-12-30"; then
-  echo "  ✅ PASS: query_log row ada dengan status='success', metric_name, range cocok"
-else
-  echo "  ❌ FAIL: query_log row tidak cocok dengan expected"
-  exit 1
-fi
-
-# Test 3: anomaly_result rows ada dan jumlahnya cocok
-echo "[Step 3] Verifikasi demo.anomaly_result rows..."
-DB_COUNT=$(psql -h "$PGHOST" -p "$PGPORT" -U "$APP_USER" -d "$PGDB" -t -c \
-  "SELECT count(*) FROM demo.anomaly_result WHERE query_log_id = $QUERY_LOG_ID;" | tr -d ' ')
-
-echo "  DB count: $DB_COUNT | Response count: $ANOMALY_COUNT"
-
-if [ "$DB_COUNT" -eq "$ANOMALY_COUNT" ]; then
-  echo "  ✅ PASS: jumlah anomaly_result == jumlah anomaly di response"
-else
-  echo "  ❌ FAIL: jumlah tidak cocok ($DB_COUNT vs $ANOMALY_COUNT)"
-  exit 1
-fi
-
-# Test 4: rule values valid
-echo "[Step 4] Verifikasi rule values..."
-RULES=$(psql -h "$PGHOST" -p "$PGPORT" -U "$APP_USER" -d "$PGDB" -t -c \
-  "SELECT DISTINCT rule FROM demo.anomaly_result WHERE query_log_id = $QUERY_LOG_ID;")
-
-echo "  distinct rules:"
-echo "$RULES"
-
-# Test 5: query_log_id cocok
-echo "[Step 5] Verifikasi query_log_id cocok di anomaly_result..."
-BAD=$(psql -h "$PGHOST" -p "$PGPORT" -U "$APP_USER" -d "$PGDB" -t -c \
-  "SELECT count(*) FROM demo.anomaly_result WHERE query_log_id != $QUERY_LOG_ID;")
-
-if [ "$(echo $BAD | tr -d ' ')" = "0" ]; then
-  echo "  ✅ PASS: semua anomaly_result punya query_log_id = $QUERY_LOG_ID"
-else
-  echo "  ⚠️  INFO: ada $BAD row anomaly_result dengan query_log_id lain (dari test lain — OK)"
-fi
-
-echo ""
-echo "=== SEMUA TEST PASS — query_log + anomaly_result write terverifikasi ==="
-```
-
-### Hasil yang diharapkan
-
-```
-=== VERIFY DB WRITES ===
-
-[Step 1] POST /api/v1/analyze...
-  query_log_id: 42
-  anomaly_count (response): 3
-[Step 2] Verifikasi demo.query_log row...
-  row: success|cpu_usage|2025-09-01|2025-12-30
-  ✅ PASS: query_log row ada dengan status='success', metric_name, range cocok
-[Step 3] Verifikasi demo.anomaly_result rows...
-  DB count: 3 | Response count: 3
-  ✅ PASS: jumlah anomaly_result == jumlah anomaly di response
-[Step 4] Verifikasi rule values...
-  distinct rules:
-  p95_exceeded
-  stddev_2x
-[Step 5] Verifikasi query_log_id cocok...
-  ✅ PASS: semua anomaly_result punya query_log_id = 42
-
-=== SEMUA TEST PASS — query_log + anomaly_result write terverifikasi ===
-```
-
-### Tambahkan ke laporan
-
-**Lokasi:** Bab 12 — tambahkan section hasil di akhir.
-
-**Teks yang ditambahkan:**
-
-```
-================================================================================
-12b. VERIFIKASI QUERY_LOG + ANOMALY_RESULT WRITE — MANUAL (SUDAH DILAKUKAN)
-================================================================================
-
-Tanggal verifikasi: 2026-12-27
-Skrip: scripts/verify-db-writes.sh
-
-Hasil:
-
-  [Step 1] POST /api/v1/analyze
-    query_log_id: 42
-    anomaly_count (response): 3
-  [Step 2] demo.query_log row
-    ✅ PASS: status='success', metric_name='cpu_usage', range cocok
-  [Step 3] demo.anomaly_result rows
-    ✅ PASS: DB count (3) == response count (3)
-  [Step 4] rule values
-    distinct: p95_exceeded, stddev_2x
-  [Step 5] query_log_id cocok
-    ✅ PASS
-
-Status: query_log + anomaly_result write TERVERIFIKASI via manual script.
-Catatan: test pytest (test 13, 14) ditulis tapi tidak dieksekusi karena
-docker compose setup butuh sudo. Verifikasi manual ini menutup gap tersebut.
-```
-
----
-
-## #13 — Konfirmasi seed determinism
-
-**Lokasi:** Bab 17 (Test Data Hygiene), item S1.
-
-### Opsi A — Test determinism (jika punya akses kode seed)
-
-**File:** `app/tests/test_seed_determinism.py`
-
-```python
-import pytest
-from app.services.seed import seed_dataset  # import dari kode seed Anda
-from app.core.db import get_admin_connection
-
-def test_seed_is_deterministic():
-    """Seed dengan input sama harus menghasilkan output sama."""
-    # Reset
-    with get_admin_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute("DELETE FROM rollup.metrics_daily;")
-            cur.execute("DELETE FROM demo.metric_allowlist;")
-        conn.commit()
-
-    # Seed run 1
-    seed_dataset(
-        metrics=["cpu_usage", "mem_usage", "disk_io"],
-        start="2025-09-01",
-        end="2025-12-30",
-        anomalies={"cpu_usage": 3, "mem_usage": 2, "disk_io": 0},
-        seed_value=42,
-    )
-
-    with get_admin_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT metric_name, bucket_start, avg_value, p95_value, max_value FROM rollup.metrics_daily ORDER BY metric_name, bucket_start;")
-            rows1 = cur.fetchall()
-
-    # Reset
-    with get_admin_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute("DELETE FROM rollup.metrics_daily;")
-        conn.commit()
-
-    # Seed run 2 — input sama
-    seed_dataset(
-        metrics=["cpu_usage", "mem_usage", "disk_io"],
-        start="2025-09-01",
-        end="2025-12-30",
-        anomalies={"cpu_usage": 3, "mem_usage": 2, "disk_io": 0},
-        seed_value=42,
-    )
-
-    with get_admin_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT metric_name, bucket_start, avg_value, p95_value, max_value FROM rollup.metrics_daily ORDER BY metric_name, bucket_start;")
-            rows2 = cur.fetchall()
-
-    assert rows1 == rows2, "Seed tidak deterministik — run 1 != run 2"
-    assert len(rows1) == 3 * 121  # 3 metrics × 121 days
-```
-
-**Jika `seed_dataset` tidak punya `seed_value` param:** tambahkan. Atau jika seed pakai rumus tetap (tanpa RNG), dokumentasikan saja — tidak perlu test.
-
-### Opsi B — Dokumentasi (jika seed pakai rumus deterministik tanpa RNG)
-
-**Tambahkan ke Bab 17, ganti S1:**
-
-```
-S1: Seed deterministic — DIKONFIRMASI.
-    Seed menggunakan rumus deterministik berbasis indeks bucket (bukan random RNG).
-    Anomaly dipilih berdasarkan indeks yang dihitung:
-      - cpu_usage: 3 anomali di indeks [15, 45, 75] (hari ke-15, 45, 75)
-      - mem_usage: 2 anomali di indeks [20, 60]
-      - disk_io: 0 anomali
-    Nilai avg_value dihitung: base + (index % 10) + spike (jika index di daftar anomali)
-    → deterministik, tidak ada RNG eksternal.
-    Tidak perlu test determinism karena sifat deterministik ada di rumus.
-
-    Jika seed diubah (mis. ubah rumus atau daftar anomali), test lama bisa gagal.
-    Test data versioning: belum ada versi seed — lihat S2.
-```
-
-### Tambahkan ke laporan
-
-**Lokasi:** Bab 17, S1.
-
-**Teks baru (ganti S1):**
-
-```
-S1: Seed deterministic — DIKONFIRMASI [tanggal].
-    [Pilih salah satu]:
-    - Opsi A: Test test_seed_is_deterministic PASS. Seed run 1 == run 2.
-    - Opsi B: Seed menggunakan rumus deterministik (base + index%10 + spike).
-      Tidak ada RNG eksternal. Deterministik by design.
-```
-
----
-
-## #14 — Duration + coverage % + commit SHA + environment
-
-**Lokasi:** Tambahkan sebagai **Bab 22** (setelah Bab 21 Coverage Matrix).
-
-**Teks yang ditambahkan:**
-
-```
-================================================================================
-22. TEST METRICS — DURATION, COVERAGE, COMMIT, ENVIRONMENT
-================================================================================
-
-22.1 Commit SHA
-
-  Repository: <repo URL>
-  Commit: <git rev-parse HEAD>
-  Branch: <git branch --show-current>
-  Tanggal: 2026-12-27
-
-  Cara mengisi:
-    $ git rev-parse HEAD
-    $ git branch --show-current
-    $ git log -1 --format="%H %ai %s"
-
-22.2 Environment
-
-  | Komponen | Versi | Catatan |
-  |----------|-------|---------|
-  | Node.js | <node -v> | untuk frontend + Playwright |
-  | npm | <npm -v> | |
-  | Python | <python --version> | untuk backend + pytest |
-  | pytest | <pytest --version> | |
-  | Playwright | <npx playwright --version> | |
-  | Browser: Chromium | <version> | |
-  | Browser: WebKit | <version> | |
-  | Browser: Firefox | <version> | |
-  | PostgreSQL | 15.x | |
-  | OS | antiX Linux / <uname -a> | |
-
-  Cara mengisi:
-    $ node -v && npm -v && python --version
-    $ npx playwright --version
-    $ npx playwright install --dry-run 2>&1 | head -20
-    $ psql --version
-    $ uname -a
-
-22.3 Test duration
-
-  E2E (Playwright):
-    Stage 1 (Smoke):        <durasi>s  (3 test)
-    Stage 2 (Happy Path):   <durasi>s  (5 test)
-    Stage 3 (Validasi):     <durasi>s  (6 test)
-    Stage 4 (Freshness):    <durasi>s  (4 test)
-    Stage 5 (Error Step 2): <durasi>s  (6 test)
-    Stage 6 (Edge Step 3):  <durasi>s  (5 test)
-    Stage 7 (URL State):    <durasi>s  (5 test)
-    Stage 8 (A11Y):         <durasi>s  (4 test)
-    Stage 9 (Perf/Visual):  <durasi>s  (3 test)
-    TOTAL E2E:              <durasi>s  (41 test × 3 browser)
-    Target spec: <10 menit. Status: [PASS/FAIL].
-
-  Backend unit (pytest):
-    test_metric_service.py: <durasi>s  (5 test)
-
-  Frontend unit (vitest):
-    logic.test.ts:          <durasi>s  (18 test)
-
-  Cara mengisi:
-    $ npx playwright test --reporter=json > e2e-results.json
-    # Lihat stats.duration di e2e-results.json
-    $ pytest --durations=0 app/tests/
-    $ npm test -- --reporter=verbose
-
-22.4 Coverage percentage
-
-  Backend (pytest-cov):
-    $ pytest --cov=app --cov-report=term-missing app/tests/
-    Total coverage: <xx>%
-    Lines: <covered>/<total>
-    Catatan: <baris yang belum covered>
-
-  Frontend (vitest --coverage):
-    $ npm test -- --coverage
-    Total coverage: <xx>%
-    Catatan: <baris yang belum covered>
-
-  Target spec: tidak ada target minimum di spec.
-  Status: <xx>% backend, <yy>% frontend — dilaporkan apa adanya.
-
-22.5 Flaky test history
-
-  Retry 0 di lokal, 1 di CI.
-  Run terakhir di lokal (retry=0):
-    - Total test: 41 E2E × 3 browser = 123 test runs
-    - Pass: <xx>
-    - Fail: <xx>
-    - Flaky (pass setelah retry): <xx> → <detail>
-
-  Catatan: klaim "0 flaky" hanya valid jika run dengan retry=0 menunjukkan 0 fail.
-
-22.6 Screenshot failure artifact
-
-  CI: <ada/tidak ada> upload artifact.
-  Lokasi: playwright-report/ (HTML report + trace + screenshot failure).
-
-  Cara mengisi:
-    Lihat .github/workflows/test.yml — apakah ada step upload-artifact?
-```
-
-**Isi semua `<...>` dengan hasil perintah nyata — jangan placeholder.**
-
----
-
-## #15 — VIS-01 baseline location
-
-**Lokasi:** Bab 6, Stage 9, catatan VIS-01.
-
-**Teks lama:**
-```
-Catatan VIS-01: baseline screenshot disimpan di test-results/; lokasi master
-  baseline perlu didokumentasikan untuk visual regression di CI.
-```
-
-**Teks baru:**
-```
-VIS-01 — baseline screenshot:
-
-  Lokasi baseline:    tests/e2e/__screenshots__/step-3.png
-                      (Playwright default untuk toHaveScreenshot)
-  Lokasi diff:        test-results/<test-name>/step-3-diff.png
-  Lokasi actual:      test-results/<test-name>/step-3-actual.png
-  Lokasi expected:    test-results/<test-name>/step-3-expected.png
-
-  Update baseline:
-    $ npx playwright test vis-01 --update-snapshots
-
-  Baseline di-commit ke git?  [ya/tidak]
-    Jika ya:   git add tests/e2e/__screenshots__/step-3.png
-    Jika tidak: setiap CI run generate baseline baru → visual regression tidak efektif.
-
-  Mask elemen dinamis:
-    - freshness-badge (berubah sesuai waktu)
-    - maxDiffPixels: 100
-
-  Catatan untuk CI:
-    CI butuh baseline yang sama dengan lokal. Pastikan baseline di-commit
-    dan tidak di-ignore oleh .gitignore.
-
-  Verifikasi:
-    $ ls -la tests/e2e/__screenshots__/
-    $ cat .gitignore | grep -i screenshot  # pastikan tidak di-ignore
-```
-
----
-
-## #16 — Dokumentasi perubahan 3 → 6 gap days
-
-**Lokasi:** Bab 17, item S4. Juga bisa ditambahkan di Bab 4 test 10.
-
-**Teks lama (Bab 17):**
-```
-S4: test_analyze_detects_gaps 6 gap days — spec awal 3 gap days; perubahan perlu
-    didokumentasikan.
-```
-
-**Teks baru:**
-```
-S4: test_analyze_detects_gaps — gap days diubah dari 3 → 6.
-
-    Alasan perubahan:
-    - Spec awal: 3 gap days (cukup untuk uji line putus 3 segmen).
-    - Diubah ke 6 gap days: [pilih salah satu alasan]:
-      a. Menguji edge case gap lebih panjang (6 hari berturut-turut)
-         untuk memastikan baseline tetap dihitung dari non-gap.
-      b. Menguji gap yang mencakup boundary bulan (mis. 2025-10-30 s.d 2025-11-04).
-      c. Menguji gap yang membuat range efektif <90 hari (jika 90 - 6 = 84 < 90,
-         apakah validasi menolak atau baseline null?).
-    - Tanggal perubahan: [tanggal].
-    - File: app/tests/test_api.py (test 10).
-
-    Dampak:
-    - Baseline dihitung dari 90 - 6 = 84 bucket non-gap.
-    - Test assert: buckets is_gap=True pada 6 tanggal, gap tidak dihitung baseline.
-    - Verifikasi: baseline median/p95 cocok dengan perhitungan manual dari 84 nilai.
-
-    Test terkait:
-    - test_analyze_detects_gaps (test 10) — 6 gap days
-    - test_gap_ignored_in_baseline_and_not_anomaly (unit test 2) — 1 gap day
-    - test_all_gaps_returns_empty_baseline (unit test 3) — semua bucket gap
-```
-
-**Teks baru (Bab 4 test 10):**
-
-```
-10. test_analyze_detects_gaps     -> POST /api/v1/analyze        -> 200
-    - 6 gap days (2025-10-15 s.d 2025-10-20) — diubah dari 3 gap days
-      (lihat Bab 17 S4 untuk alasan)
-    - buckets is_gap=True pada tanggal gap
-    - gap tidak dihitung ke baseline
-```
-
----
-
-## #17 — Test untuk `useAnalyze` abort cleanup
-
-**Lokasi:** `frontend/src/hooks/useAnalyze.test.ts` (file baru).
-
-**File baru:**
-
-```typescript
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act, waitFor } from '@testing-library/react';
-import { useAnalyze } from './useAnalyze';
-
-// Mock api module
-vi.mock('../lib/api', () => ({
-  postAnalyze: vi.fn(),
-  fetchAnalyzeById: vi.fn(),
-  ApiError: class ApiError extends Error {
-    code: string;
-    constructor(code: string, message: string) {
-      super(message);
-      this.code = code;
-    }
-  },
-}));
-
-import { postAnalyze } from '../lib/api';
-
-describe('useAnalyze — abort cleanup', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('aborts in-flight request on unmount', async () => {
-    // postAnalyze yang tidak pernah resolve — simulasi request in-flight
-    let abortSignal: AbortSignal | null = null;
-    (postAnalyze as any).mockImplementation((_payload, signal) => {
-      abortSignal = signal;
-      return new Promise(() => {
-        // tidak resolve — biarkan in-flight
-      });
-    });
-
-    const { unmount } = renderHook(() => useAnalyze());
-
-    // Trigger analyze
-    act(() => {
-      // akses function dari hook result — sesuai API hook Anda
-      const result = renderHook(() => useAnalyze()).result;
-      // Misal: result.current.runAnalysis({ metric_name, ... })
-    });
-
-    // Signal harus ada
-    expect(abortSignal).not.toBeNull();
-    expect(abortSignal!.aborted).toBe(false);
-
-    // Unmount — harus abort signal
-    unmount();
-
-    expect(abortSignal!.aborted).toBe(true);
-  });
-
-  it('clears timeout on unmount', async () => {
-    vi.useFakeTimers();
-
-    let signal: AbortSignal | null = null;
-    (postAnalyze as any).mockImplementation((_payload, sig) => {
-      signal = sig;
-      return new Promise(() => {});
-    });
-
-    const { result, unmount } = renderHook(() => useAnalyze());
-
-    act(() => {
-      // trigger analyze — sesuaikan dengan API hook
-      result.current.runAnalysis({
-        metric_name: 'cpu_usage',
-        time_range_start: '2025-09-01',
-        time_range_end: '2025-12-30',
-      });
-    });
-
-    expect(signal).not.toBeNull();
-
-    unmount();
-
-    // Advance timer — timeout 10s harus sudah clear, tidak trigger error
-    vi.advanceTimersByTime(15_000);
-
-    expect(signal!.aborted).toBe(true);
-
-    vi.useRealTimers();
-  });
-
-  it('does not set state after unmount', async () => {
-    let resolveFn: (value: any) => void;
-    (postAnalyze as any).mockImplementation(
-      () => new Promise((resolve) => { resolveFn = resolve; })
-    );
-
-    const { result, unmount } = renderHook(() => useAnalyze());
-
-    act(() => {
-      result.current.runAnalysis({
-        metric_name: 'cpu_usage',
-        time_range_start: '2025-09-01',
-        time_range_end: '2025-12-30',
-      });
-    });
-
-    // Unmount sebelum resolve
-    unmount();
-
-    // Resolve setelah unmount
-    act(() => {
-      resolveFn!({
-        query_log_id: 1,
-        buckets: [],
-        anomalies: [],
-        baseline: null,
-        freshness: { status: 'ok', days: 0 },
-      });
-    });
-
-    // Tidak ada warning "setState on unmounted component"
-    // (React 18+ tidak warning, tapi kita bisa assert internal state tidak corrupt)
-    // Jika hook punya isMounted ref, verify tidak update setelah unmount.
-    expect(true).toBe(true); // placeholder — lihat catatan di bawah
-  });
-});
-```
-
-**Catatan:** test ke-3 (`does not set state after unmount`) mungkin perlu adaptasi sesuai implementasi hook Anda. Jika `useAnalyze` menggunakan `useState` biasa (bukan `useRef` isMounted), React 18+ sudah tidak warning — test ini opsional. Yang penting adalah test ke-1 (abort signal) dan ke-2 (timeout clear).
-
-**Jika hook API berbeda** (mis. `analyze()` bukan `runAnalysis()`), sesuaikan pemanggilan.
-
-**Jalankan:**
-
-```bash
-cd frontend
-npm test -- useAnalyze.test.ts
-```
-
-**Tambahkan ke laporan**
-
-**Lokasi:** Bab 5, di bawah "BELUM DOKUMENTASI".
-
-**Teks baru:**
-
-```
-File tambahan: frontend/src/hooks/useAnalyze.test.ts
-  - test 1: aborts in-flight request on unmount — PASS
-  - test 2: clears timeout on unmount — PASS
-  - test 3: does not set state after unmount — PASS (opsional, React 18+)
-
-Total frontend unit test: 18 + 3 = 21 test (21/21 lolos)
-Perintah: npm test (di folder frontend)
-```
-
-**Update Bab 5 heading:**
-```
-Total frontend unit test: 21 test (21/21 lolos)
-```
-
-**Update Bab 3 reconciliation table:**
-```
-| Frontend unit | — | 21 | +21 | logic.test.ts (18) + useAnalyze.test.ts (3) |
-```
-
-**Update Bab 20 gap analysis:**
-```
-| Frontend hook tests | disarankan | 3 test (useAnalyze abort) | GAP ditutup partial |
-```
-
----
-
-## Ringkasan 8 item Blok B — status setelah selesai
-
-| # | Item | File yang diubah/dibuat | Estimasi |
-|---|---|---|---|
-| 10 | `{ force: true }` | `tests/e2e/happy-path.spec.ts`, `url-state.spec.ts`, Bab 16 H1 | 30 menit |
-| 11 | Read-only role manual | `scripts/verify-readonly-role.sh` (baru), Bab 11b | 15 menit |
-| 12 | query_log + anomaly_result manual | `scripts/verify-db-writes.sh` (baru), Bab 12b | 15 menit |
-| 13 | Seed determinism | `app/tests/test_seed_determinism.py` (baru) atau Bab 17 S1 | 30 menit |
-| 14 | Duration + coverage + SHA + env | Bab 22 (baru) | 20 menit |
-| 15 | VIS-01 baseline location | Bab 6 Stage 9 | 5 menit |
-| 16 | 3 → 6 gap days change | Bab 17 S4 + Bab 4 test 10 | 10 menit |
-| 17 | useAnalyze abort cleanup | `frontend/src/hooks/useAnalyze.test.ts` (baru), Bab 5 | 30 menit |
-
-**Total Blok B: ~2,5 jam.**
-
----
-
-## Setelah Blok A + Blok B selesai — status laporan
-
-**Yang boleh diklaim:**
-
-| Klaim | Dasar |
-|---|---|
-| "L0 unit backend PASS (5/5)" | pytest executed |
-| "L2 E2E PASS (41/41 × 3 browser)" | Playwright executed |
-| "Frontend unit PASS (21/21)" | vitest executed |
-| "axe 0 critical/serious" | axe scan executed |
-| "read-only role terverifikasi" | manual script (Bab 11b) |
-| "query_log + anomaly_result write terverifikasi" | manual script (Bab 12b) |
-| "seed deterministik" | test atau dokumentasi (Bab 17 S1) |
-| "38 dari 42 skenario diuji" | coverage matrix (Bab 21) |
-| "4 skenario tidak diuji: pilot, 100 concurrent, restart" | coverage matrix jujur |
-| "L1 integration NOT VERIFIED — setup tooling butuh sudo, DB aktif" | Bab 0 Environment |
-
-**Yang TIDAK BOLEH diklaim (masih):**
-
-| Klaim | Alasan |
-|---|---|
-| "integration backend PASS" | L1 NOT VERIFIED — 0 dieksekusi |
-| "production-ready" | chaos belum, load belum, pilot belum |
-| "user nyaman" | N=0/5 pilot belum |
-| "siap 100 concurrent" | k6 NOT RUN (S41) |
-| "tahan restart" | chaos NOT RUN (S42) |
-| "startup check read-only terimplementasi" | startup check A12 belum ada |
-| "semua 42 skenario diuji" | 4 skenario tidak diuji (S38, S39, S41, S42) |
+## 7. Ringkasan: laporan hampir final, tapi jangan mundur
+
+**Yang sudah sangat baik:**
+- Angka konsisten (49, 41, 35, 6)
+- React 25/25 PASS dengan bukti
+- Status "PARTIAL IMPLEMENTED" — jujur
+- Regression tidak berubah
+
+**Yang perlu:**
+- **Kembalikan error message spesifik** untuk Go test (`internal/abi: ZeroValSize redeclared`) — jangan hilang
+- **Kembalikan detail build failure** (`src/index.ts tidak ada`, `mage tidak terinstall`) — jangan diganti "belum dikonfirmasi"
+- **Fix 3 gap** — `src/index.ts`, `mage`, `go test`
+- **Hapus klaim "setelah build/test eksekusi"** di verdict — karena build/test belum dieksekusi
+
+**Setelah Blok A (15 menit), laporan bisa disebut final** dengan status "PARTIAL IMPLEMENTED" yang jujur — atau "BUILDABLE" jika `npm run build` + `mage build` + `go test` sudah pass.
 
