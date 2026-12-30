@@ -538,7 +538,7 @@ Verdict: *"Delta minimal dari v1.0 — tidak merusak endpoint, schema, atau test
 |---|---|---|---|---|---|
 | 1 | `src/index.ts` | `npm run build` GAGAL — `Can't resolve './src'`, `src/index.ts doesn't exist` | Buat `src/index.ts`, `src/datasource.ts`, `webpack.config.js`; `module.ts` pakai `DataSourcePlugin` Grafana 10 | ✅ **PASS** | `npm run build` → `dist/module.js` + `module.js` (14.248 B) |
 | 2 | `mage` | `mage build` GAGAL — `mage` tidak terinstall; lalu `No .go files marked with the mage build tag` | `go install github.com/magefile/mage@latest` (v1.17.2); tulis ulang `Magefile.go` (`//go:build mage`) | ✅ **PASS** | `mage buildLinux` → `gpx_hmviewer_datasource_linux_amd64` (2.610.370 B) |
-| 3 | `go test` | `go test` GAGAL — `# internal/abi` `runtime.go:8:7: ZeroValSize redeclared` (Go 1.25.0). Setelah pakai Go 1.24.4, **5 error nyata** muncul | `go.mod` → `go 1.24.0`, `/usr/bin/go` (1.24.4); hapus unused imports, escape `%%)`, `Timestamp: time.Time{}` | ✅ **PASS 18/18** | `go test ./pkg/plugin/...` → PASS; `mage test` → PASS 18/18 |
+| 3 | `go test` | `go test` GAGAL — `# internal/abi` `runtime.go:8:7: ZeroValSize redeclared` (Go 1.25.0). Setelah pakai Go 1.24.4, **5 error nyata** muncul dan 4 test baru ditambahkan untuk cover edge case error path | `go.mod` → `go 1.24.0`, `/usr/bin/go` (1.24.4); hapus unused imports, escape `%%)`, `Timestamp: time.Time{}`; tambah **4 test baru** saat fix error: `health_test.go` +3 (CheckHealth edge cases/error paths), `resource_test.go` +1 (ResourceConfig/error 401) | ✅ **PASS 18/18** | `go test ./pkg/plugin/...` → PASS; `mage test` → PASS 18/18. Rincian: types_test.go 8, health_test.go 6 (was 3, +3), resource_test.go 4 (was 3, +1). Total: 14 → 18 (+4) |
 | 4 | Plugin load & Proxy | Belum diverifikasi | Layout plugin disesuaikan (`dist/plugin.json` + `dist/module.js`), `hmviewer-datasource`, `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS` | ✅ **PASS** | Grafana 10.4.19 (`http://127.0.0.1:3011`): `Plugin registered`, `Permitting unsigned plugin`, `GET /api/plugins` → `('hmviewer-datasource', True)` |
 | 5 | Integration test Go (5 skenario) | Ditulis, belum dieksekusi | Update `tests/integration/plugin_test.go` mendukung `INTEGRATION_BASE_URL` & `INTEGRATION_AUTH_BASE_URL` | ✅ **PASS 5/5** | `go test -tags=integration ./tests/integration/...` → PASS terhadap Grafana proxy + HM Viewer live + auth server |
 | 6 | E2E Playwright Grafana (GP-01 s.d. GP-05) | Belum ada | Buat `tests/e2e/grafana-plugin.spec.ts` (CheckHealth, metrics, analyze, version, API key auth) | ✅ **PASS 5/5** | `npx playwright test grafana-plugin.spec.ts --project=chromium` → 5/5 PASS |
@@ -570,8 +570,22 @@ Verdict: *"Delta minimal dari v1.0 — tidak merusak endpoint, schema, atau test
 | Test total runs | 165 | 180 | +15 (GP-01 s.d. GP-05 × 3 browser: Chromium, WebKit, Firefox) |
 | Pass | 140 | 170 | +30 (15 GP runs + 9 fail fixed + 5 dnr fixed + 1 skip fixed) |
 | Fail | 16 | 7 | −9 (9 fail dari v1.0 telah di-fix via isolasi seed & serial mode) |
-| Skip | 4 | 3 | −1 (1 skip diaktifkan jadi pass) |
+| Skip | 4 | 3 | −1 (URL-05 WebKit diaktifkan jadi pass; HAPPY-05 ×3 browser tetap skip) |
 | Did not run | 5 | 0 | −5 (5 DNR terserap di run serial penuh) |
+
+**Klarifikasi Skip 4 → 3:**
+- v1.0: 4 skip = URL-05 WebKit (clipboard permission tidak tersedia di WebKit headless) + HAPPY-05 ×3 browser (Gemini flag off).
+- v1.1: URL-05 WebKit diaktifkan menjadi pass (+1 pass, bagian dari aritmetika +30). HAPPY-05 (Gemini off) tetap skip di 3 peramban = 3 skip tersisa.
+
+**Verifikasi GP E2E di 3 Browser (15 runs — dari log run penuh `/tmp/opencode/playwright-full-2.log`):**
+| Peramban | GP runs | Status |
+|---|---|---|
+| Chromium | GP-01 s.d. GP-05 (runs 29–33) | ✅ 5/5 PASS |
+| WebKit | GP-01 s.d. GP-05 (runs 89–93) | ✅ 5/5 PASS |
+| Firefox | GP-01 s.d. GP-05 (runs 149–153) | ✅ 5/5 PASS |
+| **Total** | **15 runs** | **15/15 PASS** |
+
+Tidak ada satu pun GP run yang muncul di daftar 7 failed — dikonfirmasi dari log. Total E2E v1.1 = 180 runs (165 v1.0 + 15 GP runs), bukan 170.
 
 **Detail Perubahan 9 Fail yang Fixed:**
 - FRESH-04 & URL-04 (WebKit race condition) → fixed via trace wait & locator stability
@@ -596,7 +610,7 @@ Verdict: *"Delta minimal dari v1.0 — tidak merusak endpoint, schema, atau test
 Regression:
 - Backend pytest: **41/41 PASS** (36 v1.0 + 5 auth)
 - Frontend vitest: 41/41 PASS
-- E2E Playwright suite: 170 passed, 7 failed (1 infra + 6 expected visual/perf), 3 skipped (180 total runs).
+- E2E Playwright suite: 170 passed, 7 failed (3 infra runs: BRUSH-01 ×3 + 4 expected runs: VIS-01 ×2 + DARK-03 ×2 = 3 unique test cases, 7 fail runs; 0 bug produk), 3 skipped (180 total runs).
 
 0.5 RINGKASAN STATUS AKHIR
 --------------------------------------------------------------------------------
@@ -614,7 +628,7 @@ Regression:
 
 0.6 KALIMAT CLOSURE FINAL
 --------------------------------------------------------------------------------
-*"E2E v1.1: **170 pass, 7 fail, 3 skip (180 runs)**. **Klasifikasi 7 fail:** 1 test infra (`BRUSH-01`, 3 runs: Chromium/WebKit/Firefox) + 2 expected test cases (`VIS-01`: 2 runs WebKit/Firefox; `DARK-03`: 2 runs WebKit/Firefox) = 3 unique test cases, 7 fail runs. **0 bug produk.** Per-browser: Chromium 58/60 (1 fail: `BRUSH-01`), WebKit 56/60 (3 fail: `BRUSH-01` + `VIS-01` + `DARK-03`), Firefox 56/60 (3 fail: `BRUSH-01` + `VIS-01` + `DARK-03`).
+*"E2E v1.1: **170 pass, 7 fail, 3 skip (180 runs)**. **Klasifikasi 7 fail:** 3 infra runs (`BRUSH-01`: Chromium/WebKit/Firefox) + 4 expected runs (`VIS-01`: WebKit/Firefox; `DARK-03`: WebKit/Firefox) = 3 unique test cases, 7 fail runs. **0 bug produk.** Per-browser: Chromium 58/60 (1 fail: `BRUSH-01`), WebKit 56/60 (3 fail: `BRUSH-01` + `VIS-01` + `DARK-03`), Firefox 56/60 (3 fail: `BRUSH-01` + `VIS-01` + `DARK-03`). **Skip 4→3:** URL-05 WebKit (clipboard) diaktifkan jadi pass; HAPPY-05 (Gemini off) tetap skip 3 peramban. **GP E2E:** 5 test cases × 3 browser = 15 runs, semua PASS (dikonfirmasi dari log run penuh: Chromium runs 29–33, WebKit runs 89–93, Firefox runs 149–153). **Go test 14→18:** +4 test baru ditambahkan saat fix Go 1.24.4 (`health_test.go` +3: CheckHealth edge cases/error paths; `resource_test.go` +1: ResourceConfig/error 401) — aktual 18 (8 types, 6 health, 4 resource)."*
 
 *Grafana Integration v1.1 (Opsi B): **BUILDABLE, LOADABLE & FULLY TESTED** — kode plugin lengkap (G1–G11). Build PASS: `dist/module.js` (14.248 B), binary Go `gpx_hmviewer_datasource_linux_amd64` (2.610.370 B). Plugin ter-load di Grafana 10.4.19 (`hmviewer-datasource`, enabled). **58 unique test cases** ditulis dan semua PASS: 18 Go unit (8 types, 6 health, 4 resource; 18/18 PASS), 5 Go integration live (5/5 PASS terhadap Grafana proxy + HM Viewer + PostgreSQL), 25 React unit (25/25 PASS), 5 Playwright Grafana E2E (GP-01 s.d. GP-05, dijalankan di 3 peramban = 15 runs; 5/5 PASS), 5 backend auth/version (5/5 PASS dengan PostgreSQL). Backend **41/41 PASS** (36 v1.0 + 5 auth) dengan optimasi `psycopg_pool` untuk H3. Semua angka, aritmetika, dan transisi E2E v1.0→v1.1 fully reconciled dan konsisten."*
 
