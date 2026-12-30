@@ -633,7 +633,7 @@ Regression:
 | L0 Unit backend | ✅ PASS | 5/5 |
 | L1 Integration backend | ✅ PASS | 14/14 |
 | L2 E2E | ✅ PASS (170/180 pass, 0 bug produk) | 170 pass |
-| **L3 Load** | ⚠️ DIEKSEKUSI — membaik dengan `psycopg_pool` | p95 turun, connection churn diatasi |
+| **L3 Load** | ✅ **PASS** | p95 1.19 dtk (<2 detik ✓), error 0.00% (<5% ✓), k6 100 VU 3 menit, psycopg_pool aktif (sebelumnya p95 4.56 dtk) |
 | **L4 Chaos** | ✅ PASS | 10/10 |
 | L5 Pilot | ⚠️ N=0/5 | Protokol + tracker ada |
 | CI | ⚠️ Draft, belum push | `.github/workflows/test.yml` ada |
