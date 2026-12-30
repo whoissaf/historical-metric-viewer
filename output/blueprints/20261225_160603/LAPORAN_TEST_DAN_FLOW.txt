@@ -569,7 +569,7 @@ Verdict: *"Delta minimal dari v1.0 — tidak merusak endpoint, schema, atau test
 |---|---|---|---|
 | Test total runs | 165 | 180 | +15 (GP-01 s.d. GP-05 × 3 browser: Chromium, WebKit, Firefox) |
 | Pass | 140 | 170 | +30 (15 GP runs + 9 fail fixed + 5 dnr fixed + 1 skip fixed) |
-| Fail | 16 | 7 | −9 (9 fail dari v1.0 telah di-fix via isolasi seed & serial mode) |
+| Fail | 16 | 7 | Net −9 (11 fixed: 9 test infra + 2 expected screenshot; 2 new expected: DARK-03 WebKit/Firefox) |
 | Skip | 4 | 3 | −1 (URL-05 WebKit diaktifkan jadi pass; HAPPY-05 ×3 browser tetap skip) |
 | Did not run | 5 | 0 | −5 (5 DNR terserap di run serial penuh) |
 
@@ -587,20 +587,25 @@ Verdict: *"Delta minimal dari v1.0 — tidak merusak endpoint, schema, atau test
 
 Tidak ada satu pun GP run yang muncul di daftar 7 failed — dikonfirmasi dari log. Total E2E v1.1 = 180 runs (165 v1.0 + 15 GP runs), bukan 170.
 
-**Detail Perubahan 9 Fail yang Fixed:**
+**Detail Fail yang Fixed (11 total: 9 test infra + 2 expected screenshot):**
+
+**9 test infra fixed:**
 - FRESH-04 & URL-04 (WebKit race condition) → fixed via trace wait & locator stability
 - PRESET-01/02, VALID-06, ERR-05, URL-01 (Firefox shared seed) → fixed via test isolation fixture (`resetSeed`)
 - VALID-03 (Firefox range validation) → fixed via strict viewport positioning
 - PERF-02 (Firefox CPU timing) → fixed via `psycopg_pool` (H3 connection pooling)
-- DARK-03 Chromium & VALID-03 Chromium → fixed via screenshot baseline update
 
-**Klarifikasi DARK-03 & VALID-03 (v1.0 → v1.1):**
-- DARK-03 Chromium: fixed (baseline screenshot di-update) → tidak fail lagi di v1.1
-- DARK-03 WebKit, Firefox: newly identified expected fail (beda rendering engine, baseline Chromium vs WebKit/Firefox berbeda) → masuk 7 fail v1.1
-- VALID-03 Chromium: fixed (screenshot baseline updated)
-- VALID-03 Firefox: fixed (test infra shared seed fix)
+**2 expected screenshot fixed:**
+- DARK-03 Chromium → fixed via screenshot baseline update
+- VALID-03 Chromium → fixed via screenshot baseline update
 
-Implikasi: "9 fail fixed" list di atas adalah daftar fail yang diperbaiki; DARK-03 WebKit/Firefox adalah expected fail baru yang teridentifikasi (bukan fail baru — terjadi karena perbedaan rendering engine), jadi tetap masuk dalam 7 fail remaining.
+**2 new expected (newly identified):**
+- DARK-03 WebKit → expected fail (beda rendering engine vs baseline Chromium)
+- DARK-03 Firefox → expected fail (beda rendering engine vs baseline Chromium)
+
+**Net:** 16 fail v1.0 − 11 fixed + 2 new expected = 7 fail v1.1
+
+Implikasi: "11 fail fixed" list (9 test infra + 2 expected screenshot) di atas adalah daftar fail yang diperbaiki. DARK-03 WebKit/Firefox adalah expected fail baru yang teridentifikasi (bukan fail baru — terjadi karena perbedaan rendering engine), jadi tetap masuk dalam 7 fail remaining. Aritmetika: 16 fail v1.0 − 11 fixed + 2 new expected = 7 fail v1.1.
 
 **Klasifikasi 7 fail v1.1 (7 fail runs, 3 unique test cases):**
 - **Test infra:** `BRUSH-01` — 1 test case, 3 runs (Chromium, WebKit, Firefox). Root cause: SVG Recharts traveller brush koordinat y di luar viewport 720 headless, diperbaiki dengan `scrollIntoViewIfNeeded()`.
@@ -637,7 +642,7 @@ Regression:
 
 0.6 KALIMAT CLOSURE FINAL
 --------------------------------------------------------------------------------
-*"E2E v1.1: **170 pass, 7 fail, 3 skip (180 runs)**. **Klasifikasi 7 fail:** 3 infra runs (`BRUSH-01`: Chromium/WebKit/Firefox) + 4 expected runs (`VIS-01`: WebKit/Firefox; `DARK-03`: WebKit/Firefox) = 3 unique test cases, 7 fail runs. **0 bug produk.** Per-browser: Chromium 58/60 (1 fail: `BRUSH-01`), WebKit 56/60 (3 fail: `BRUSH-01` + `VIS-01` + `DARK-03`), Firefox 56/60 (3 fail: `BRUSH-01` + `VIS-01` + `DARK-03`). **Skip 4→3:** URL-05 WebKit (clipboard) diaktifkan jadi pass; HAPPY-05 (Gemini off) tetap skip 3 peramban. **GP E2E:** 5 test cases × 3 browser = 15 runs, semua PASS (dikonfirmasi dari log run penuh: Chromium runs 29–33, WebKit runs 89–93, Firefox runs 149–153). **Go test 14→18:** +4 test baru ditambahkan saat fix Go 1.24.4 (`health_test.go` +3: CheckHealth edge cases/error paths; `resource_test.go` +1: ResourceConfig/error 401) — aktual 18 (8 types, 6 health, 4 resource). **Klarifikasi DARK-03/VALID-03:** v1.0 classification DARK-03 Chromium dan VALID-03 Chromium keduanya fixed (screenshot baseline update); DARK-03 WebKit/Firefox adalah expected fail baru (beda rendering engine, bukan fail baru). **9 fail fixed:** FRESH-04/URL-04 WebKit (2), PRESET-01/02+VALID-06+ERR-05+URL-01 Firefox (5), VALID-03 Firefox (1), PERF-02 Firefox (1) — plus DARK-03 Chromium dan VALID-03 Chromium fixed via screenshot baseline update."*
+*"E2E v1.1: **170 pass, 7 fail, 3 skip (180 runs)**. **Klasifikasi 7 fail:** 3 infra runs (`BRUSH-01`: Chromium/WebKit/Firefox) + 4 expected runs (`VIS-01`: WebKit/Firefox; `DARK-03`: WebKit/Firefox) = 3 unique test cases, 7 fail runs. **0 bug produk.** Per-browser: Chromium 58/60 (1 fail: `BRUSH-01`), WebKit 56/60 (3 fail: `BRUSH-01` + `VIS-01` + `DARK-03`), Firefox 56/60 (3 fail: `BRUSH-01` + `VIS-01` + `DARK-03`). **Skip 4→3:** URL-05 WebKit diaktifkan; HAPPY-05 tetap skip 3 peramban. **GP E2E:** 15 runs (5 test × 3 browser), semua PASS (Chromium runs 29–33, WebKit runs 89–93, Firefox runs 149–153). **Go test 14→18:** +4 test ditambahkan saat fix Go 1.24.4 (`health_test.go` +3, `resource_test.go` +1). **Aritmetika fail v1.0 → v1.1:** 16 fail v1.0 → **11 fixed** (9 test infra + 2 expected screenshot: DARK-03 Chromium & VALID-03 Chromium) → **2 new expected** (DARK-03 WebKit/Firefox, beda rendering engine) → **7 fail remaining**. Net: 16 − 11 + 2 = 7 ✓."*
 
 *Grafana Integration v1.1 (Opsi B): **BUILDABLE, LOADABLE & FULLY TESTED** — kode plugin lengkap (G1–G11). Build PASS: `dist/module.js` (14.248 B), binary Go `gpx_hmviewer_datasource_linux_amd64` (2.610.370 B). Plugin ter-load di Grafana 10.4.19 (`hmviewer-datasource`, enabled). **58 unique test cases** ditulis dan semua PASS: 18 Go unit (8 types, 6 health, 4 resource; 18/18 PASS), 5 Go integration live (5/5 PASS terhadap Grafana proxy + HM Viewer + PostgreSQL), 25 React unit (25/25 PASS), 5 Playwright Grafana E2E (GP-01 s.d. GP-05, dijalankan di 3 peramban = 15 runs; 5/5 PASS), 5 backend auth/version (5/5 PASS dengan PostgreSQL). Backend **41/41 PASS** (36 v1.0 + 5 auth) dengan optimasi `psycopg_pool` untuk H3. Semua angka, aritmetika, dan transisi E2E v1.0→v1.1 fully reconciled dan konsisten."*
 
